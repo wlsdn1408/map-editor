@@ -401,6 +401,7 @@ function render(){
  // hover preview
  if(hover&&!TEST&&!stroke?.pan&&!PREV&&!(typeof MOB!=='undefined'&&MOB.matches)&&!lastTouch){
   if(tool==='tile'&&stampOK()&&isTL(AL)){const k=stampCanvas();const [W,H]=stampDims();ctx.globalAlpha=.6;ctx.imageSmoothingEnabled=false;ctx.drawImage(k,ox+hover.cx*S,oy+hover.cy*S,W*S,H*S);ctx.globalAlpha=1;ctx.strokeStyle='#ff4f00';ctx.strokeRect(ox+hover.cx*S+.5,oy+hover.cy*S+.5,W*S-1,H*S-1)}
+  else if(tool==='pen'&&DBR&&!isTL(AL)){const x=hover.ix-Math.floor(DBR.width/2),y=hover.iy-Math.floor(DBR.height/2);ctx.globalAlpha=.6;ctx.imageSmoothingEnabled=false;ctx.drawImage(DBR,ox+x*z,oy+y*z,DBR.width*z,DBR.height*z);ctx.globalAlpha=1;ctx.strokeStyle='#ff4f00';ctx.strokeRect(ox+x*z+.5,oy+y*z+.5,DBR.width*z-1,DBR.height*z-1)}
   else if((tool==='pen'||tool==='erase')&&!isTL(AL)){const o=Math.floor(BS/2);ctx.strokeStyle='#ff4f00';ctx.strokeRect(ox+(hover.ix-o)*z+.5,oy+(hover.iy-o)*z+.5,BS*z-1,BS*z-1)}
   else{ctx.strokeStyle='rgba(255,79,0,.9)';ctx.strokeRect(ox+hover.cx*S+.5,oy+hover.cy*S+.5,S-1,S-1)}
  }
@@ -476,6 +477,7 @@ function renderOpts(){
  const tn={tile:'타일 깔기',pen:'연필',erase:'지우개',fill:'채우기',pick:'스포이트',sel:'범위 선택',walk:'이동칸 칠하기',door:'문',hand:'손'}[tool];
  $('#optTitle').textContent=tn+' · '+(isTL(AL)?TL.find(l=>l.id===AL).n+' 레이어':AL+' 레이어');
  
+ if(tool==='pen'&&DBR)h+=`<div class="row" style="align-items:center"><span class="hint">복사한 도트(${DBR.width}×${DBR.height})로 찍는 중이에요.</span><button id="dbrOff">색으로 돌아가기</button></div>`;
  if(['pen','erase','fill'].includes(tool)&&!isTL(AL)||tool==='pen'){
   h+=`<div class="row"><input type="color" id="colIn" value="${COL}" aria-label="색"><span>굵기</span><input type="number" id="bsIn" min="1" max="32" value="${BS}"><span class="hint">[ ] 키로 조절</span></div><div id="colors">${RECENT.map(c=>`<i style="background:${c}" data-c="${c}" title="${c}"></i>`).join('')}</div><div class="hint" style="margin-top:6px">도트는 덧칠이나 상황 레이어에 그려져요.</div>`;
  }
@@ -500,9 +502,9 @@ function renderOpts(){
  o.innerHTML=h;$('#optBox').hidden=!h.trim();
  const q=s=>o.querySelector(s);
  
- q('#colIn')&&(q('#colIn').oninput=e=>COL=e.target.value);
+ q('#colIn')&&(q('#colIn').oninput=e=>{COL=e.target.value;if(DBR)setDBR(null)});q('#dbrOff')&&(q('#dbrOff').onclick=()=>setDBR(null));
  q('#bsIn')&&(q('#bsIn').oninput=e=>BS=Math.max(1,Math.min(32,+e.target.value||1)));
- o.querySelectorAll('[data-c]').forEach(i=>i.onclick=()=>{COL=i.dataset.c;q('#colIn').value=COL});
+ o.querySelectorAll('[data-c]').forEach(i=>i.onclick=()=>{COL=i.dataset.c;q('#colIn').value=COL;if(DBR)setDBR(null)});
  q('#sm1')&&(q('#sm1').onclick=()=>setSelMode('cell'));q('#sm2')&&(q('#sm2').onclick=()=>setSelMode('dot'));
  o.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>selAction(b.dataset.a));
  q('#imgB')&&(q('#imgB').onclick=()=>q('#imgIn').click());q('#imgIn')&&(q('#imgIn').onchange=e=>{const f=e.target.files[0];if(f)pasteImage(f)});
@@ -559,6 +561,9 @@ $('#sheetIn').onchange=async e=>{for(const f of e.target.files)await sheetFromFi
 /* ---------- canvas input ---------- */
 function curPxLayer(){return isTL(AL)?'덧칠':AL}
 function line(x0,y0,x1,y1,fn){const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy;for(let i=0;i<5000;i++){fn(x0,y0);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}}
+let DBR=null;// 맵에서 복사한 도트 붓
+function dbrStamp(x,y){const L=curPxLayer(),c=M.px[L];x-=Math.floor(DBR.width/2);y-=Math.floor(DBR.height/2);touch(L,x,y,x+DBR.width,y+DBR.height);c.getContext('2d').drawImage(DBR,x,y)}
+function setDBR(c){DBR=c;renderOpts();draw()}
 function dab(x,y,erase){const L=curPxLayer(),c=M.px[L],o=Math.floor(BS/2);touch(L,x-o,y-o,x-o+BS,y-o+BS);const g=c.getContext('2d');if(erase)g.clearRect(x-o,y-o,BS,BS);else{g.fillStyle=COL;g.fillRect(x-o,y-o,BS,BS)}}
 function placeStamp(ax,ay){if(!stampOK())return toast('시트 그림이 없어요.');const [W,H]=stampDims();for(const lid of stampLayers())for(let j=0;j<H;j++)for(let i=0;i<W;i++){const v=stampAt(i,j,lid);if(v||!stamp.cells)setTile(M,lid,ax+i,ay+j,v)}}
 function doorAt(m,x,y){return m.doors.find(d=>d.x===x&&d.y===y)}
@@ -585,7 +590,7 @@ function onDown(e){
   case 'tile':if(!isTL(AL))return toast('타일은 타일 레이어(바닥·벽 등)에 깔아요.');begin();if(right)setTile(M,AL,p.cx,p.cy,'');else placeStamp(p.cx,p.cy);break;
   case 'pen':case 'erase':
    if(tool==='erase'&&isTL(AL)){begin();setTile(M,AL,p.cx,p.cy,'');break}
-   begin();dab(p.ix,p.iy,right||tool==='erase');break;
+   begin();if(tool==='pen'&&DBR){dbrStamp(p.ix,p.iy);stroke.dbr={x:p.ix,y:p.iy,lx:p.ix,ly:p.iy};break}dab(p.ix,p.iy,right||tool==='erase');break;
   case 'fill':begin();fill(p,right);end();stroke=null;break;
   case 'walk':if(!inMap(M,p.cx,p.cy))return;begin();stroke.val=e.pointerType==='touch'?(M.walk[I(M,p.cx,p.cy)]?0:1):(right||e.shiftKey)?0:1;M.walk[I(M,p.cx,p.cy)]=stroke.val;break;
   case 'door':{if(!inMap(M,p.cx,p.cy))return;let d=doorAt(M,p.cx,p.cy);begin();
@@ -604,7 +609,7 @@ let LMV=null,lastTouch=false;cv.addEventListener('pointerdown',e=>{lastTouch=e.p
  const l=stroke.last;
  switch(stroke.tool){
   case 'tile':if(p.cx!==l.cx||p.cy!==l.cy){if(stroke.right)line(l.cx,l.cy,p.cx,p.cy,(x,y)=>setTile(M,AL,x,y,''));else{const s=stroke.start;const [W,H]=stampDims();const ax=s.cx+Math.floor((p.cx-s.cx)/W)*W,ay=s.cy+Math.floor((p.cy-s.cy)/H)*H;placeStamp(ax,ay)}}break;
-  case 'pen':case 'erase':if(stroke.tool==='erase'&&isTL(AL)){line(l.cx,l.cy,p.cx,p.cy,(x,y)=>setTile(M,AL,x,y,''));break}line(l.ix,l.iy,p.ix,p.iy,(x,y)=>dab(x,y,stroke.right||stroke.tool==='erase'));break;
+  case 'pen':case 'erase':if(stroke.tool==='erase'&&isTL(AL)){line(l.cx,l.cy,p.cx,p.cy,(x,y)=>setTile(M,AL,x,y,''));break}if(stroke.dbr){const d=stroke.dbr,w=DBR.width,h=DBR.height,ax=d.x+Math.round((p.ix-d.x)/w)*w,ay=d.y+Math.round((p.iy-d.y)/h)*h;if(ax!==d.lx||ay!==d.ly){d.lx=ax;d.ly=ay;dbrStamp(ax,ay)}break}line(l.ix,l.iy,p.ix,p.iy,(x,y)=>dab(x,y,stroke.right||stroke.tool==='erase'));break;
   case 'walk':line(l.cx,l.cy,p.cx,p.cy,(x,y)=>{if(inMap(M,x,y))M.walk[I(M,x,y)]=stroke.val});break;
   case 'door':if(stroke.door&&!stroke.moved&&LMV&&Math.hypot(LMV.clientX-stroke.sx,LMV.clientY-stroke.sy)<14)break;if(stroke.door&&inMap(M,p.cx,p.cy)&&(p.cx!==stroke.door.x||p.cy!==stroke.door.y)){stroke.moved=true;stroke.door.x=p.cx;stroke.door.y=p.cy;DSEL=stroke.door.id}break;
   case 'sel':selMove(p);break;
@@ -620,7 +625,7 @@ function pick(p){
  if(!inMap(M,p.cx,p.cy))return;
  if(isTL(AL)||tool==='tile'){const order=[AL,...[...TL].reverse().map(l=>l.id).filter(x=>x!==AL)];for(const lid of order){const v=M.tiles[lid][I(M,p.cx,p.cy)];if(v&&VIS[lid]){const t=parseT(v);stamp={key:t.k,x:t.x,y:t.y,w:1,h:1};AL=lid;curSheet=t.k;$('#sheetSel').value=t.k;drawPal();renderLayers();setTool('tile');toast('그 칸의 타일을 골랐어요.');return}}return toast('그 칸에는 타일이 없어요.')}
  const c=mk(1,1),g=c.getContext('2d');g.translate(-p.ix,-p.iy);for(const l of TL)if(VIS[l.id])g.drawImage(M.cv[l.id],0,0);for(const n of pxLayers(M))if(VIS[n])g.drawImage(M.px[n],0,0);
- const d=g.getImageData(0,0,1,1).data;if(!d[3])return toast('투명한 곳이에요.');COL='#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join('');if(!RECENT.includes(COL)){RECENT.unshift(COL);RECENT.length=10}setTool('pen');
+ DBR=null;const d=g.getImageData(0,0,1,1).data;if(!d[3])return toast('투명한 곳이에요.');COL='#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join('');if(!RECENT.includes(COL)){RECENT.unshift(COL);RECENT.length=10}setTool('pen');
 }
 function fill(p,right){
  if(isTL(AL)){
@@ -693,7 +698,7 @@ function flipClip(c,h){
 }
 function selAction(a){if(a!=='copy'&&a!=='done'&&PVBLOCK())return;
  if(tool!=='sel')setTool('sel');
- if(a==='copy'){if(FL){CLIP=FL.clip;return toast('복사했어요.')}if(!SEL)return toast('먼저 범위를 고르세요.');CLIP=copyClip(SEL);if(SEL.mode==='cell'){const r=SEL,cells={};let any=false;for(const l of TL){const a=[];for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++){const v=M.tiles[l.id][I(M,r.x+x,r.y+y)]||'';a.push(v);if(v)any=true}if(a.some(Boolean))cells[l.id]=a}if(any){stamp={key:'__map',x:0,y:0,w:r.w,h:r.h,cells};SF=0;stampPrev();drawPal();toast(`복사했어요. 이 ${r.w}×${r.h}칸이 고른 타일이 됐어요. 타일 도구로 찍거나 Ctrl+V로 붙이면 돼요.`,4000);return}}toast('복사했어요.')}
+ if(a==='copy'){if(FL){CLIP=FL.clip;return toast('복사했어요.')}if(!SEL)return toast('먼저 범위를 고르세요.');CLIP=copyClip(SEL);if(SEL.mode==='cell'){const r=SEL,cells={};let any=false;for(const l of TL){const a=[];for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++){const v=M.tiles[l.id][I(M,r.x+x,r.y+y)]||'';a.push(v);if(v)any=true}if(a.some(Boolean))cells[l.id]=a}if(any){stamp={key:'__map',x:0,y:0,w:r.w,h:r.h,cells};SF=0;stampPrev();drawPal();toast(`복사했어요. 이 ${r.w}×${r.h}칸이 고른 타일이 됐어요. 타일 도구로 찍거나 Ctrl+V로 붙이면 돼요.`,4000);return}}if(SEL.mode==='dot'&&CLIP&&CLIP.cv){const k=mk(CLIP.w,CLIP.h);k.getContext('2d').drawImage(CLIP.cv,0,0);DBR=k;setTool('pen');renderOpts();draw();toast(`복사했어요. 이 ${CLIP.w}×${CLIP.h} 도트가 연필로 찍혀요. 색을 고르면 다시 색으로 칠해요.`,4000);return}toast('복사했어요.')}
  else if(a==='cut'){if(!SEL)return toast('먼저 범위를 고르세요.');CLIP=copyClip(SEL);begin();clearRect(SEL);end();toast('잘라냈어요.')}
  else if(a==='paste'){if(!CLIP)return toast('복사한 게 없어요. 사진은 Ctrl+V로 붙여요.');if(FL)commitFL();if((CLIP.mode==='cell')!==isTL(AL)){setMode(CLIP.mode==='cell'?'map':'dot');setTool('sel')}const v=viewOrigin(CLIP.mode);FL={mode:CLIP.mode,x:SEL&&SEL.mode===CLIP.mode?SEL.x:v.x,y:SEL&&SEL.mode===CLIP.mode?SEL.y:v.y,clip:cloneClip(CLIP)};SEL=null;toast('끌어서 옮기고 Enter로 확정하세요.')}
  else if(a==='flip'||a==='flipv'){if(!FL&&SEL)lift();if(!FL)return toast('먼저 범위를 고르세요.');flipClip(FL.clip,a==='flip')}
@@ -1153,6 +1158,7 @@ function updateCur(){const cb=document.getElementById('curBox');if(!cb||!M)retur
  if(tool==='sel'){g.setLineDash([4,3]);g.strokeStyle='#ff4f00';g.lineWidth=2;g.strokeRect(5,5,22,22);g.setLineDash([]);sp.textContent='범위\n'+(selMode==='cell'?'칸':'도트');sp.style.whiteSpace='pre';return}
  if(tool==='hand'){ic('✥','손');return}
  if(isTL(AL)){const s=stampOK();if(s){const k=stampCanvas(),m=Math.max(k.width,k.height),w=k.width*32/m,h=k.height*32/m;g.drawImage(k,(32-w)/2,(32-h)/2,w,h)}sp.textContent='타일\n'+(stamp.w>1||stamp.h>1?`${stamp.w}×${stamp.h}칸`:'1칸')}
+ else if(tool==='pen'&&DBR){const m=Math.max(DBR.width,DBR.height),w=DBR.width*32/m,h=DBR.height*32/m;g.drawImage(DBR,(32-w)/2,(32-h)/2,w,h);sp.textContent=`도트\n${DBR.width}×${DBR.height}`}
  else{g.fillStyle=COL;g.fillRect(4,4,24,24);sp.textContent=`색\n굵기 ${BS}`}sp.style.whiteSpace='pre'}
 MOB.addEventListener('change',placeTools);placeTools();
 /* 두 손가락: 확대·이동 */
