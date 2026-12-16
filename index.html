@@ -214,18 +214,22 @@ const stampOK=()=>!!(stamp.cells||SH[stamp.key]);
 function stampAt(x,y,lid){const [W,H]=stampDims();if(SF&1)x=W-1-x;if(SF&2)y=H-1-y;let i=x,j=y;if(SF&4){i=y;j=x}
  if(stamp.cells){const a=stamp.cells[lid||AL];const v=a&&a[j*stamp.w+i];if(!v)return '';const t=parseT(v);return tv(t.k,t.x,t.y,fCompose(SF,t.f))}
  return tv(stamp.key,stamp.x+i,stamp.y+j,SF)}
-const stampLayers=()=>stamp.cells?TL.map(l=>l.id).filter(id=>stamp.cells[id]):[AL];
+const stampLayers=()=>stamp.cells?TLm().map(l=>l.id).filter(id=>stamp.cells[id]):[AL];
 function stampCanvas(){const [W,H]=stampDims();const c=mk(W*CELL,H*CELL),g=c.getContext('2d');g.imageSmoothingEnabled=false;if(stampOK())for(const lid of stampLayers())for(let y=0;y<H;y++)for(let x=0;x<W;x++){const v=stampAt(x,y,lid);if(v)drawTile(g,v,x*CELL,y*CELL)}if(stamp.px)for(const n in stamp.px)g.drawImage(stampPx(n),0,0);return c}
 function setSF(f){SF=f;stampPrev();draw()}
 function stampPrev(){const c=document.getElementById('stPrev');if(!c)return;const k=stampCanvas();const m=Math.max(k.width,k.height),sz=64;c.width=sz;c.height=sz;const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.clearRect(0,0,sz,sz);if(m){const w=k.width*sz/m,h=k.height*sz/m;g.drawImage(k,(sz-w)/2,(sz-h)/2,w,h)}
  const [W,H]=stampDims();const t=document.getElementById('stInfo');if(t)t.textContent=`${stamp.cells?'맵에서 복사 · ':''}${W}×${H}칸${SF?' · '+({1:'좌우 반전',2:'상하 반전',3:'180°',5:'90°',6:'270°',4:'90°+좌우 반전',7:'90°+상하 반전'})[SF]:''}`}
-function isTL(id){return TL.some(l=>l.id===id)}
+function isTL(id){return TL.some(l=>l.id===id)||typeof id==='string'&&id[0]==='@'}
 const PX={Floor:'Floor_px','Floor deco':'Floor deco_px',Wall:'Wall_px','Wall deco':'덧칠'},BASE=Object.fromEntries(Object.entries(PX).map(([a,b])=>[b,a]));
-function pxLayers(m){return[...TL.map(l=>PX[l.id]),...m.sit.map(s=>s.name)]}
-function drawOrder(m,sit=true){return[...TL.flatMap(l=>[l.id,PX[l.id]]),...(sit?m.sit.map(s=>s.name):[])]}
+function pxOf(id){return PX[id]||(typeof id==='string'&&id[0]==='@'?id.slice(1):undefined)}
+function baseOf(n){return BASE[n]||(M&&M.sit.some(s=>s.name===n)?'@'+n:undefined)}
+function TLm(m){m=m||M;return[...TL,...(m?m.sit.map(s=>({id:'@'+s.name,n:s.name,sit:1})):[])]}
+function ensureSit(m){for(const s of m.sit){const id='@'+s.name;if(VIS[id]===undefined)VIS[id]=!!VIS[s.name];if(!m.tiles[id]||m.tiles[id].length!==m.w*m.h)m.tiles[id]=new Array(m.w*m.h).fill('');if(m.cv&&!m.cv[id]){m.cv[id]=mk(m.w*CELL,m.h*CELL);m.tdirty=true}}}
+function pxLayers(m){return[...TL.map(l=>pxOf(l.id)),...m.sit.map(s=>s.name)]}
+function drawOrder(m,sit=true){return[...TL.flatMap(l=>[l.id,pxOf(l.id)]),...(sit?m.sit.flatMap(s=>['@'+s.name,s.name]):[])]}
 function layerOf(m,n){return isTL(n)?m.cv[n]:m.px[n]}
-function setVis(k,v){VIS[k]=v;if(PX[k])VIS[PX[k]]=v;if(BASE[k])VIS[BASE[k]]=v}
-function layName(n){const b=isTL(n)?n:BASE[n];return b?TL.find(l=>l.id===b).n:n}
+function setVis(k,v){VIS[k]=v;if(pxOf(k))VIS[pxOf(k)]=v;if(baseOf(k))VIS[baseOf(k)]=v}
+function layName(n){const b=isTL(n)?n:baseOf(n);if(b&&b[0]==='@')return b.slice(1);return b?TL.find(l=>l.id===b).n:n}
 function inMap(m,x,y){return x>=0&&y>=0&&x<m.w&&y<m.h}
 function I(m,x,y){return y*m.w+x}
 function blobToImg(b){return createImageBitmap(b)}
@@ -284,12 +288,12 @@ function newMapObj(name,w,h,folder='맵',kind='방'){
  runtime(m);return m;
 }
 function runtime(m){
- m.cv={};for(const l of TL)m.cv[l.id]=mk(m.w*CELL,m.h*CELL);
+ m.cv={};for(const l of TL)m.cv[l.id]=mk(m.w*CELL,m.h*CELL);ensureSit(m);
  m.px=m.px||{};
  for(const n of pxLayers(m))if(!m.px[n])m.px[n]=mk(m.w*CELL,m.h*CELL);
  m.undo=[];m.redo=[];m.tdirty=true;
 }
-function redrawTiles(m){if(!m)return;for(const l of TL){const c=m.cv[l.id].getContext('2d');c.clearRect(0,0,c.canvas.width,c.canvas.height);const a=m.tiles[l.id];for(let i=0;i<a.length;i++)if(a[i])drawTile(c,a[i],(i%m.w)*CELL,Math.floor(i/m.w)*CELL)}m.tdirty=false}
+function redrawTiles(m){if(!m)return;ensureSit(m);for(const l of TLm(m)){const c=m.cv[l.id].getContext('2d');c.clearRect(0,0,c.canvas.width,c.canvas.height);const a=m.tiles[l.id];for(let i=0;i<a.length;i++)if(a[i])drawTile(c,a[i],(i%m.w)*CELL,Math.floor(i/m.w)*CELL)}m.tdirty=false}
 function drawTile(c,v,dx,dy){
  const t=parseT(v);const s=t&&SH[t.k];
  if(!s||!s.img){c.fillStyle='#f0f';c.fillRect(dx+8,dy+8,16,16);return}
@@ -308,7 +312,7 @@ function setTile(m,lid,x,y,v){
 function serialize(m){return{v:1,id:m.id,name:m.name,folder:m.folder,kind:m.kind,w:m.w,h:m.h,org:m.org,tiles:m.tiles,walk:Array.from(m.walk).join(''),doors:m.doors,sit:m.sit,updated:m.updated}}
 function deserialize(d){
  const m={id:d.id||uid(),name:d.name,folder:d.folder||'맵',kind:d.kind||'방',w:d.w,h:d.h,org:d.org||{x:0,y:0},tiles:{},doors:(d.doors||[]).map(x=>({...x})),sit:(d.sit||[]).map(s=>({...s})),updated:d.updated||Date.now()};
- for(const l of TL){const a=d.tiles&&d.tiles[l.id];m.tiles[l.id]=a&&a.length===m.w*m.h?a.slice():new Array(m.w*m.h).fill('')}
+ for(const l of TLm(m)){const a=d.tiles&&d.tiles[l.id];m.tiles[l.id]=a&&a.length===m.w*m.h?a.slice():new Array(m.w*m.h).fill('')}
  m.walk=new Uint8Array(m.w*m.h);const ws=d.walk||'';for(let i=0;i<m.w*m.h;i++)m.walk[i]=ws[i]==='1'?1:0;
  runtime(m);return m;
 }
@@ -324,7 +328,7 @@ function uniqueName(base){let n=base,i=2;while(MAPS.some(m=>m.name===n))n=base+'
 function setMap(m,keepView){
  if(FL&&M&&M!==m)commitFL();M=m;if(m.tdirty)redrawTiles(m);SEL=null;FL=null;DSEL=null;SYNC.pres&&SYNC.pres();
  if(!pxLayers(m).includes(AL)&&!isTL(AL))AL='덧칠';
- for(const s of m.sit)if(VIS[s.name]===undefined)VIS[s.name]=false;
+ for(const s of m.sit)if(VIS[s.name]===undefined)setVis(s.name,false);ensureSit(m);
  $('#mapSel').innerHTML=MAPS.map(x=>`<option${x===m?' selected':''}>${esc(x.name)}</option>`).join('');
  renderLayers();renderMapList();renderOpts();if(!keepView)fit();miniDirty=true;draw();
  try{localStorage.setItem('mbe-last',m.name)}catch(e){}
@@ -337,7 +341,7 @@ function renderMapList(){
 
 /* ---------- undo (내 것만 되돌리기) ---------- */
 let ACT=null;
-function begin(){if(ACT)return;const m=M;ACT={map:m,t:{},w:m.walk.slice(),d:JSON.stringify(m.doors),chunks:new Map()};for(const l of TL)ACT.t[l.id]=m.tiles[l.id].slice()}
+function begin(){if(ACT)return;const m=M;ACT={map:m,t:{},w:m.walk.slice(),d:JSON.stringify(m.doors),chunks:new Map()};for(const l of TLm(m))ACT.t[l.id]=m.tiles[l.id].slice()}
 function touch(layer,x0,y0,x1,y1){
  if(!ACT)begin();const c=ACT.map.px[layer];if(!c)return;
  const cx0=Math.max(0,Math.floor(x0/CH)),cy0=Math.max(0,Math.floor(y0/CH)),cx1=Math.min(Math.ceil(c.width/CH)-1,Math.floor(x1/CH)),cy1=Math.min(Math.ceil(c.height/CH)-1,Math.floor(y1/CH));
@@ -347,7 +351,7 @@ function touch(layer,x0,y0,x1,y1){
 function sameID(a,b){const x=a.data,y=b.data;for(let i=0;i<x.length;i++)if(x[i]!==y[i])return false;return true}
 function end(){
  if(!ACT)return;const a=ACT;ACT=null;const m=a.map;const r={map:m,t:[],w:[],d:[],c:[]};
- for(const l of TL){const b=a.t[l.id],c=m.tiles[l.id];if(b.length!==c.length)continue;for(let i=0;i<c.length;i++)if(b[i]!==c[i])r.t.push([l.id,i%m.w,Math.floor(i/m.w),b[i],c[i]])}
+ for(const l of TLm(m)){const b=a.t[l.id],c=m.tiles[l.id];if(!b||!c||b.length!==c.length)continue;for(let i=0;i<c.length;i++)if(b[i]!==c[i])r.t.push([l.id,i%m.w,Math.floor(i/m.w),b[i],c[i]])}
  if(a.w.length===m.walk.length)for(let i=0;i<m.walk.length;i++)if(a.w[i]!==m.walk[i])r.w.push([i%m.w,Math.floor(i/m.w),a.w[i],m.walk[i]]);
  const bd=JSON.parse(a.d),ids=new Set([...bd.map(x=>x.id),...m.doors.map(x=>x.id)]);
  for(const id of ids){const x=bd.find(q=>q.id===id)||null,y=m.doors.find(q=>q.id===id)||null;if(JSON.stringify(x)!==JSON.stringify(y))r.d.push([id,x,y?JSON.parse(JSON.stringify(y)):null])}
@@ -418,7 +422,7 @@ function render(){
  }else if(TEST){ctx.setTransform(dpr*z,0,0,dpr*z,dpr*ox,dpr*oy);ctx.fillStyle='#ff4f00';ctx.fillRect(TEST.fx*CELL+8,TEST.fy*CELL+4,16,24)}
  hud();
 }
-function drawCellClip(g,c,X,Y){for(const l of TL){const a=c.t[l.id];if(!a)continue;for(let i=0;i<a.length;i++)if(a[i])drawTile(g,a[i],X+(i%c.w)*CELL,Y+Math.floor(i/c.w)*CELL)}for(const n in c.px)g.drawImage(c.px[n],X,Y)}
+function drawCellClip(g,c,X,Y){for(const l of TLm()){const a=c.t[l.id];if(!a)continue;for(let i=0;i<a.length;i++)if(a[i])drawTile(g,a[i],X+(i%c.w)*CELL,Y+Math.floor(i/c.w)*CELL)}for(const n in c.px)g.drawImage(c.px[n],X,Y)}
 function hud(){
  const h=hover;let t=`${M.name} · ${M.w}×${M.h}칸 · ${Math.round(z*100)}%`;
  if(h)t+=` · 칸 ${h.cx},${h.cy}${!isTL(AL)?` · 점 ${h.ix},${h.iy}`:''}`;
@@ -442,25 +446,25 @@ const MODE=()=>isTL(AL)?'map':'dot';
 function applyMode(){const md=MODE();document.querySelectorAll('[data-m]').forEach(e=>e.hidden=e.dataset.m!==md);$('#modeMap').classList.toggle('on',md==='map');$('#modeDot').classList.toggle('on',md==='dot');
  if(md==='dot'&&['tile','walk','door'].includes(tool)){setTool('pen');setSelMode('dot')}else if(md==='map'&&['pen','fill','pick'].includes(tool)){setTool('tile');setSelMode('cell')}}
 function setMode(md){if(MODE()===md)return;if(FL)commitFL();
- if(md==='map'){AL=BASE[AL]||window.__lastTL||SH[stamp.key]?.layer||'Floor';if(!['tile','erase','sel','hand','walk','door'].includes(tool))tool='tile';setSelMode('cell')}
- else{AL=PX[AL]||(window.__lastPX&&pxLayers(M).includes(window.__lastPX)?window.__lastPX:'덧칠');if(!['pen','erase','fill','pick','sel','hand'].includes(tool))tool='pen';setSelMode('dot')}
+ if(md==='map'){AL=baseOf(AL)||window.__lastTL||SH[stamp.key]?.layer||'Floor';if(!['tile','erase','sel','hand','walk','door'].includes(tool))tool='tile';setSelMode('cell')}
+ else{AL=pxOf(AL)||(window.__lastPX&&pxLayers(M).includes(window.__lastPX)?window.__lastPX:'덧칠');if(!['pen','erase','fill','pick','sel','hand'].includes(tool))tool='pen';setSelMode('dot')}
  setVis(AL,true);renderLayers();setTool(tool);draw()}
 $('#stH').onclick=()=>setSF(fCompose(1,SF));$('#stV').onclick=()=>setSF(fCompose(2,SF));$('#stR').onclick=()=>setSF(fCompose(5,SF));$('#st0').onclick=()=>setSF(0);
 $('#modeMap').onclick=()=>setMode('map');$('#modeDot').onclick=()=>setMode('dot');
 function renderLayers(){
  if(isTL(AL))window.__lastTL=AL;else window.__lastPX=AL;
- const md=MODE();const opts=md==='map'?[...TL].reverse().map(l=>[l.id,l.n]):[...[...M.sit].reverse().map(s=>[s.name,s.name+' (상황)']),...[...TL].reverse().map(l=>[PX[l.id],l.n])];
+ const md=MODE();const opts=md==='map'?[...[...M.sit].reverse().map(s=>['@'+s.name,s.name+' (상황)']),...[...TL].reverse().map(l=>[l.id,l.n])]:[...[...M.sit].reverse().map(s=>[s.name,s.name+' (상황)']),...[...TL].reverse().map(l=>[pxOf(l.id),l.n])];
  $('#laySel').innerHTML=opts.map(([id,n])=>`<option value="${esc(id)}"${id===AL?' selected':''}>${esc(n)}${VIS[id]?'':' · 숨김'}</option>`).join('')+'<option value="__new">+ 새로 만들기 (상황 레이어)…</option>';
- $('#layDel').hidden=!M.sit.some(s=>s.name===AL);
+ $('#layDel').hidden=!M.sit.some(s=>s.name===AL||'@'+s.name===AL);
  const C=(k,n)=>`<button class="${VIS[k]?'on':''}" data-v="${esc(k)}" aria-pressed="${!!VIS[k]}">${esc(n)}</button>`;
  $('#layers').innerHTML=[...M.sit.map(s=>C(s.name,s.name)),...[...TL].reverse().map(l=>C(l.id,l.n)),C('walk','이동칸 1'),C('door','문 2'),C('grid','격자 3')].join('');
  applyMode();
 }
 $('#laySel').onchange=e=>{const v=e.target.value;if(v==='__new'){renderLayers();$('#addSit').onclick();return}AL=v;setVis(v,true);renderLayers();renderOpts();draw()};
-$('#layDel').onclick=()=>{const n=AL;ask(`"${n}" 상황 레이어를 이 맵에서 지울까요? 그린 것도 같이 지워져요.`,'지우기',()=>{M.sit=M.sit.filter(s=>s.name!==n);delete M.px[n];AL='덧칠';M.undo=[];M.redo=[];dirty();SYNC.pushFull(M);renderLayers();draw()})};
+$('#layDel').onclick=()=>{const n=AL[0]==='@'?AL.slice(1):AL;ask(`"${n}" 상황 레이어를 이 맵에서 지울까요? 그린 것도 같이 지워져요.`,'지우기',()=>{M.sit=M.sit.filter(s=>s.name!==n);delete M.px[n];delete M.tiles['@'+n];delete M.cv['@'+n];AL=MODE()==='map'?'Floor':'덧칠';M.undo=[];M.redo=[];dirty();SYNC.pushFull(M);renderLayers();draw()})};
 $('#layers').addEventListener('click',e=>{
  const v=e.target.closest('[data-v]'),dl=e.target.closest('[data-del]'),l=e.target.closest('[data-l]');
- if(dl){const n=dl.dataset.del;ask(`"${n}" 상황 레이어를 이 맵에서 지울까요? 그린 것도 같이 지워져요.`,'지우기',()=>{M.sit=M.sit.filter(s=>s.name!==n);delete M.px[n];if(AL===n)AL='덧칠';M.undo=[];M.redo=[];dirty();SYNC.pushFull(M);renderLayers();draw()});return}
+ if(dl){const n=dl.dataset.del;ask(`"${n}" 상황 레이어를 이 맵에서 지울까요? 그린 것도 같이 지워져요.`,'지우기',()=>{M.sit=M.sit.filter(s=>s.name!==n);delete M.px[n];delete M.tiles['@'+n];delete M.cv['@'+n];if(AL===n)AL='덧칠';if(AL==='@'+n)AL='Floor';M.undo=[];M.redo=[];dirty();SYNC.pushFull(M);renderLayers();draw()});return}
  if(v){const k=v.dataset.v;setVis(k,!VIS[k]);renderLayers();draw();return}
  if(l){AL=l.dataset.l;if(isTL(AL)&&(tool==='pen'))setTool('tile');if(!isTL(AL)&&tool==='tile')setTool('pen');renderLayers();renderOpts()}
 });
@@ -468,7 +472,7 @@ $('#addSit').onclick=()=>{
  const known=new Set();for(const m of MAPS)for(const s of m.sit)known.add(s.name);['밤','꿈'].forEach(n=>known.add(n));
  const opts=[...known].filter(n=>!M.sit.some(s=>s.name===n));
  dialog(`<h3>상황 레이어 추가</h3><p class="hint">다른 맵과 같은 이름을 쓰면 게임에서 한 번에 켜고 끌 수 있어요.</p><div class="row">${opts.map(n=>`<button data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div><label>새 이름 <input type="text" id="sitName" placeholder="예: 비"></label><div class="row"><button class="main" id="sitOk">추가</button><button data-close>취소</button></div>`,box=>{
-  const add=n=>{n=(n||'').trim();if(!n)return;if(pxLayers(M).includes(n)||isTL(n)||TL.some(l=>l.n===n)||M.sit.some(s=>s.name===n))return toast('이미 있는 이름이에요.');M.sit.push({name:n});M.px[n]=mk(M.w*CELL,M.h*CELL);VIS[n]=true;AL=n;closeDlg();dirty();SYNC.pushMeta(M);renderLayers();renderOpts();if(tool==='tile')setTool('pen');draw()};
+  const add=n=>{n=(n||'').trim();if(!n)return;if(pxLayers(M).includes(n)||isTL(n)||TL.some(l=>l.n===n)||M.sit.some(s=>s.name===n))return toast('이미 있는 이름이에요.');const md0=MODE();M.sit.push({name:n});M.px[n]=mk(M.w*CELL,M.h*CELL);ensureSit(M);setVis(n,true);AL=md0==='map'?'@'+n:n;closeDlg();dirty();SYNC.pushMeta(M);renderLayers();renderOpts();draw()};
   box.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>add(b.dataset.n));box.querySelector('#sitOk').onclick=()=>add(box.querySelector('#sitName').value);
  });
 };
@@ -529,9 +533,9 @@ function renderOpts(){
 function setTool(t){
  if(FL&&t!=='sel')commitFL();
  tool=t;document.querySelectorAll('#tools [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
- if(['pen','fill','pick'].includes(t)&&isTL(AL)){AL=PX[AL];setSelMode('dot');renderLayers()}
- if(['walk','door'].includes(t)&&!isTL(AL)){AL=BASE[AL]||window.__lastTL||'Floor';setSelMode('cell');renderLayers()}
- if(t==='tile'&&!isTL(AL)){AL=BASE[AL]||SH[stamp.key]?.layer||window.__lastTL||'Floor';setSelMode('cell');renderLayers()}
+ if(['pen','fill','pick'].includes(t)&&isTL(AL)){AL=pxOf(AL);setSelMode('dot');renderLayers()}
+ if(['walk','door'].includes(t)&&!isTL(AL)){AL=baseOf(AL)||window.__lastTL||'Floor';setSelMode('cell');renderLayers()}
+ if(t==='tile'&&!isTL(AL)){AL=baseOf(AL)||SH[stamp.key]?.layer||window.__lastTL||'Floor';setSelMode('cell');renderLayers()}
  if(t!=='door')PP=null;
  renderOpts();draw();
 }
@@ -563,7 +567,7 @@ $('#addSheet').onclick=()=>$('#sheetIn').click();
 $('#sheetIn').onchange=async e=>{for(const f of e.target.files)await sheetFromFile(f);e.target.value=''};
 
 /* ---------- canvas input ---------- */
-function curPxLayer(){return isTL(AL)?PX[AL]:AL}
+function curPxLayer(){return isTL(AL)?pxOf(AL):AL}
 function line(x0,y0,x1,y1,fn){const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy;for(let i=0;i<5000;i++){fn(x0,y0);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}}
 let DBR=null;// 맵에서 복사한 도트 붓
 function dbrStamp(x,y){const L=curPxLayer(),c=M.px[L];x-=Math.floor(DBR.width/2);y-=Math.floor(DBR.height/2);touch(L,x,y,x+DBR.width,y+DBR.height);c.getContext('2d').drawImage(DBR,x,y)}
@@ -631,7 +635,7 @@ function zoomBy(f){const W=wrap.clientWidth/2,H=wrap.clientHeight/2;const nz=Mat
 
 function pick(p){
  if(!inMap(M,p.cx,p.cy))return;
- if(isTL(AL)||tool==='tile'){const order=[AL,...[...TL].reverse().map(l=>l.id).filter(x=>x!==AL)];for(const lid of order){const v=M.tiles[lid][I(M,p.cx,p.cy)];if(v&&VIS[lid]){const t=parseT(v);stamp={key:t.k,x:t.x,y:t.y,w:1,h:1};AL=lid;curSheet=t.k;$('#sheetSel').value=t.k;drawPal();renderLayers();setTool('tile');toast('그 칸의 타일을 골랐어요.');return}}return toast('그 칸에는 타일이 없어요.')}
+ if(isTL(AL)||tool==='tile'){const order=[AL,...[...TLm()].reverse().map(l=>l.id).filter(x=>x!==AL)];for(const lid of order){const v=M.tiles[lid][I(M,p.cx,p.cy)];if(v&&VIS[lid]){const t=parseT(v);stamp={key:t.k,x:t.x,y:t.y,w:1,h:1};AL=lid;curSheet=t.k;$('#sheetSel').value=t.k;drawPal();renderLayers();setTool('tile');toast('그 칸의 타일을 골랐어요.');return}}return toast('그 칸에는 타일이 없어요.')}
  const c=mk(1,1),g=c.getContext('2d');g.translate(-p.ix,-p.iy);for(const n of drawOrder(M))if(VIS[n])g.drawImage(layerOf(M,n),0,0);
  DBR=null;DBR0=null;const d=g.getImageData(0,0,1,1).data;if(!d[3])return toast('투명한 곳이에요.');COL='#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join('');if(!RECENT.includes(COL)){RECENT.unshift(COL);RECENT.length=10}setTool('pen');
 }
@@ -672,7 +676,7 @@ function selUp(){if(stroke&&stroke.sel){}clampSel()}
 function clampSel(){if(!SEL)return;const W=SEL.mode==='cell'?M.w:M.w*CELL,H=SEL.mode==='cell'?M.h:M.h*CELL;const x0=Math.max(0,SEL.x),y0=Math.max(0,SEL.y),x1=Math.min(W,SEL.x+SEL.w),y1=Math.min(H,SEL.y+SEL.h);if(x1<=x0||y1<=y0){SEL=null;return}SEL={mode:SEL.mode,x:x0,y:y0,w:x1-x0,h:y1-y0}}
 function copyClip(r){
  if(r.mode==='cell'){const c={mode:'cell',w:r.w,h:r.h,t:{},walk:null,px:{}};
-  for(const l of TL)if(VIS[l.id]){c.t[l.id]=[];for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++)c.t[l.id].push(M.tiles[l.id][I(M,r.x+x,r.y+y)])}
+  for(const l of TLm())if(VIS[l.id]){c.t[l.id]=[];for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++)c.t[l.id].push(M.tiles[l.id][I(M,r.x+x,r.y+y)])}
   if(VIS.walk){c.walk=[];for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++)c.walk.push(M.walk[I(M,r.x+x,r.y+y)])}
   for(const n of pxLayers(M))if(VIS[n]){const k=mk(r.w*CELL,r.h*CELL);k.getContext('2d').drawImage(M.px[n],-r.x*CELL,-r.y*CELL);c.px[n]=k}
   return c}
@@ -680,7 +684,7 @@ function copyClip(r){
  return{mode:'dot',w:r.w,h:r.h,cv:k};
 }
 function clearRect(r){
- if(r.mode==='cell'){for(const l of TL)if(VIS[l.id])for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)setTile(M,l.id,x,y,'');
+ if(r.mode==='cell'){for(const l of TLm())if(VIS[l.id])for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)setTile(M,l.id,x,y,'');
   if(VIS.walk)for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)M.walk[I(M,x,y)]=0;
   for(const n of pxLayers(M))if(VIS[n]){touch(n,r.x*CELL,r.y*CELL,(r.x+r.w)*CELL,(r.y+r.h)*CELL);M.px[n].getContext('2d').clearRect(r.x*CELL,r.y*CELL,r.w*CELL,r.h*CELL)}return}
  const L=curPxLayer();touch(L,r.x,r.y,r.x+r.w,r.y+r.h);M.px[L].getContext('2d').clearRect(r.x,r.y,r.w,r.h);
@@ -706,7 +710,7 @@ function flipClip(c,h){
 }
 function selAction(a){if(a!=='copy'&&a!=='done'&&PVBLOCK())return;
  if(tool!=='sel')setTool('sel');
- if(a==='copy'){if(FL){CLIP=FL.clip;return toast('복사했어요.')}if(!SEL)return toast('먼저 범위를 고르세요.');CLIP=copyClip(SEL);if(SEL.mode==='cell'){const r=SEL,cells={},px={};let any=false;for(const l of TL){if(!VIS[l.id])continue;const a=[];for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++){const v=M.tiles[l.id][I(M,r.x+x,r.y+y)]||'';a.push(v);if(v)any=true}if(a.some(Boolean))cells[l.id]=a}for(const n of pxLayers(M))if(VIS[n]){const k=mk(r.w*CELL,r.h*CELL),g=k.getContext('2d');g.drawImage(M.px[n],-r.x*CELL,-r.y*CELL);const d=g.getImageData(0,0,k.width,k.height).data;let h=false;for(let i=3;i<d.length;i+=4)if(d[i]){h=true;break}if(h){px[n]=k;any=true}}if(any){stamp={key:'__map',x:0,y:0,w:r.w,h:r.h,cells,px};SF=0;SEL=null;setTool('tile');stampPrev();drawPal();renderOpts();draw();toast(`복사했어요. 이 ${r.w}×${r.h}칸이 고른 타일이 됐어요. 바로 찍으면 돼요.`,4000);return}}if(SEL.mode==='dot'&&CLIP&&CLIP.cv){const k=mk(CLIP.w,CLIP.h);k.getContext('2d').drawImage(CLIP.cv,0,0);setDBR(k);setTool('pen');renderOpts();draw();toast(`복사했어요. 이 ${CLIP.w}×${CLIP.h} 도트가 연필로 찍혀요. 색을 고르면 다시 색으로 칠해요.`,4000);return}toast('복사했어요.')}
+ if(a==='copy'){if(FL){CLIP=FL.clip;return toast('복사했어요.')}if(!SEL)return toast('먼저 범위를 고르세요.');CLIP=copyClip(SEL);if(SEL.mode==='cell'){const r=SEL,cells={},px={};let any=false;for(const l of TLm()){if(!VIS[l.id])continue;const a=[];for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++){const v=M.tiles[l.id][I(M,r.x+x,r.y+y)]||'';a.push(v);if(v)any=true}if(a.some(Boolean))cells[l.id]=a}for(const n of pxLayers(M))if(VIS[n]){const k=mk(r.w*CELL,r.h*CELL),g=k.getContext('2d');g.drawImage(M.px[n],-r.x*CELL,-r.y*CELL);const d=g.getImageData(0,0,k.width,k.height).data;let h=false;for(let i=3;i<d.length;i+=4)if(d[i]){h=true;break}if(h){px[n]=k;any=true}}if(any){stamp={key:'__map',x:0,y:0,w:r.w,h:r.h,cells,px};SF=0;SEL=null;setTool('tile');stampPrev();drawPal();renderOpts();draw();toast(`복사했어요. 이 ${r.w}×${r.h}칸이 고른 타일이 됐어요. 바로 찍으면 돼요.`,4000);return}}if(SEL.mode==='dot'&&CLIP&&CLIP.cv){const k=mk(CLIP.w,CLIP.h);k.getContext('2d').drawImage(CLIP.cv,0,0);setDBR(k);setTool('pen');renderOpts();draw();toast(`복사했어요. 이 ${CLIP.w}×${CLIP.h} 도트가 연필로 찍혀요. 색을 고르면 다시 색으로 칠해요.`,4000);return}toast('복사했어요.')}
  else if(a==='cut'){if(!SEL)return toast('먼저 범위를 고르세요.');CLIP=copyClip(SEL);begin();clearRect(SEL);end();toast('잘라냈어요.')}
  else if(a==='paste'){if(!CLIP)return toast('복사한 게 없어요. 사진은 Ctrl+V로 붙여요.');if(FL)commitFL();if((CLIP.mode==='cell')!==isTL(AL)){setMode(CLIP.mode==='cell'?'map':'dot');setTool('sel')}const v=viewOrigin(CLIP.mode);FL={mode:CLIP.mode,x:SEL&&SEL.mode===CLIP.mode?SEL.x:v.x,y:SEL&&SEL.mode===CLIP.mode?SEL.y:v.y,clip:cloneClip(CLIP)};SEL=null;toast('끌어서 옮기고 Enter로 확정하세요.')}
  else if(a==='flip'||a==='flipv'){if(!FL&&SEL)lift();if(!FL)return toast('먼저 범위를 고르세요.');flipClip(FL.clip,a==='flip')}
@@ -728,7 +732,7 @@ let IMGOPT={fit:'keep',col:32};
 function pasteImage(blob){
  const box=SEL?(SEL.mode==='cell'?{x:SEL.x*CELL,y:SEL.y*CELL,w:SEL.w*CELL,h:SEL.h*CELL}:{x:SEL.x,y:SEL.y,w:SEL.w,h:SEL.h}):null;
  const u=URL.createObjectURL(blob);const im=new Image();im.onload=()=>{URL.revokeObjectURL(u);
-  const put=(k,x,y,msg)=>{if(FL)commitFL();if(isTL(AL)){AL=PX[AL];renderLayers()}setTool('sel');setSelMode('dot');FL={mode:'dot',x,y,clip:{mode:'dot',w:k.width,h:k.height,cv:k}};SEL=null;draw();toast(msg,4500)};
+  const put=(k,x,y,msg)=>{if(FL)commitFL();if(isTL(AL)){AL=pxOf(AL);renderLayers()}setTool('sel');setSelMode('dot');FL={mode:'dot',x,y,clip:{mode:'dot',w:k.width,h:k.height,cv:k}};SEL=null;draw();toast(msg,4500)};
   if(box&&box.w>1&&box.h>1){
    const go=()=>{let w=box.w,h=box.h,x=box.x,y=box.y;if(IMGOPT.fit==='keep'){const f=Math.min(box.w/im.width,box.h/im.height);w=Math.max(1,Math.round(im.width*f));h=Math.max(1,Math.round(im.height*f));x=box.x+Math.floor((box.w-w)/2);y=box.y+Math.floor((box.h-h)/2)}
     const sc=w<=im.width&&h<=im.height?scaleDown(im,w,h):(()=>{const k=mk(w,h),g=k.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(im,0,0,w,h);return k})();
@@ -788,7 +792,7 @@ function follow(){if(!TEST)return;let h=wrap.clientHeight;if(MOB.matches){const 
 function walkable(m,x,y){return inMap(m,x,y)&&m.walk[I(m,x,y)]===1}
 const ROW=[1,0,3,2];// face index(위,아래,왼,오) -> sprite row(0 down,1 up,2 right,3 left)
 let PREV=null;
-function setPreview(v){if(!!PREV===v)return;if(v){PREV={...VIS};for(const k of ['walk','door','grid'])VIS[k]=false;for(const l of TL)setVis(l.id,true);if(M)for(const s of M.sit)VIS[s.name]=false;SEL=null;toast('미리보기: 게임에서 보이는 모습이에요. 편집은 잠기고 끌면 화면이 옮겨져요. 다시 누르면 돌아가요.',3500)}else{Object.assign(VIS,PREV);PREV=null}
+function setPreview(v){if(!!PREV===v)return;if(v){PREV={...VIS};for(const k of ['walk','door','grid'])VIS[k]=false;for(const l of TL)setVis(l.id,true);if(M)for(const s of M.sit)setVis(s.name,false);SEL=null;toast('미리보기: 게임에서 보이는 모습이에요. 편집은 잠기고 끌면 화면이 옮겨져요. 다시 누르면 돌아가요.',3500)}else{Object.assign(VIS,PREV);PREV=null}
  $('#prevB').classList.toggle('on',v);renderLayers();draw()}
 $('#prevB').onclick=()=>setPreview(!PREV);
 let JOY=-1;
@@ -878,7 +882,7 @@ ${m?'<div class="hint">크기를 줄이면 오른쪽·아래쪽이 잘려요. �
    if(MAPS.some(x=>x.name===name&&x!==m))return toast('같은 이름의 맵이 이미 있어요.');
    fn({name,folder:(b.querySelector('#fFolder')?b.querySelector('#fFolder').value:guessFolder(name)).trim().replace(/^[\\/]+|[\\/]+$/g,'').replace(/\\/g,'/')||'맵',kind:b.querySelector('#fKind').value,w:Math.max(2,Math.min(200,+b.querySelector('#fW').value||20)),h:Math.max(2,Math.min(200,+b.querySelector('#fH').value||15))});closeDlg()}});
 }
-$('#newMap').onclick=()=>mapForm(null,'새 맵 만들기','만들기',v=>{const m=newMapObj(v.name,v.w,v.h,v.folder,v.kind);for(const n of knownSits())if(!m.sit.some(s=>s.name===n)){m.sit.push({name:n});m.px[n]=mk(m.w*CELL,m.h*CELL)}MAPS.push(m);m.changed=true;SYNC.pushFull(m);setMap(m);dirty();toast('새 맵을 만들었어요. 바닥 타일을 깔면 이동칸이 같이 칠해져요.')});
+$('#newMap').onclick=()=>mapForm(null,'새 맵 만들기','만들기',v=>{const m=newMapObj(v.name,v.w,v.h,v.folder,v.kind);for(const n of knownSits())if(!m.sit.some(s=>s.name===n)){m.sit.push({name:n});m.px[n]=mk(m.w*CELL,m.h*CELL)}ensureSit(m);MAPS.push(m);m.changed=true;SYNC.pushFull(m);setMap(m);dirty();toast('새 맵을 만들었어요. 바닥 타일을 깔면 이동칸이 같이 칠해져요.')});
 function guessFolder(n){if(/^학교/.test(n)){const f=n.match(/^학교_(\d층|지하)/);return f?'학교/'+f[1]:'학교'}if(/^(길|놀이터|공터)/.test(n))return'길';if(/(카페|편의점|가게)/.test(n))return'가게';return'집'}
 function knownSits(){const s=new Set();for(const m of MAPS)for(const x of m.sit)s.add(x.name);return[...s]}
 $('#mapSet').onclick=()=>mapForm(M,'맵 설정','바꾸기',async v=>{
@@ -886,7 +890,7 @@ $('#mapSet').onclick=()=>mapForm(M,'맵 설정','바꾸기',async v=>{
  M.folder=v.folder;M.kind=v.kind;const rs=v.w!==M.w||v.h!==M.h;if(rs)resizeMap(M,v.w,v.h);M.changed=true;dirty();if(rs)SYNC.pushFull(M);else SYNC.pushMeta(M);if(v.name!==old)for(const m of MAPS)if(m!==M)SYNC.pushDoors(m);setMap(M,true);
 });
 function resizeMap(m,w,h){
- for(const l of TL){const a=new Array(w*h).fill('');for(let y=0;y<Math.min(h,m.h);y++)for(let x=0;x<Math.min(w,m.w);x++)a[y*w+x]=m.tiles[l.id][y*m.w+x];m.tiles[l.id]=a}
+ for(const l of TLm(m)){const a=new Array(w*h).fill('');for(let y=0;y<Math.min(h,m.h);y++)for(let x=0;x<Math.min(w,m.w);x++)a[y*w+x]=m.tiles[l.id][y*m.w+x];m.tiles[l.id]=a}
  const wk=new Uint8Array(w*h);for(let y=0;y<Math.min(h,m.h);y++)for(let x=0;x<Math.min(w,m.w);x++)wk[y*w+x]=m.walk[y*m.w+x];m.walk=wk;
  for(const n in m.px){const c=mk(w*CELL,h*CELL);c.getContext('2d').drawImage(m.px[n],0,0);m.px[n]=c}
  m.doors=m.doors.filter(d=>d.x<w&&d.y<h);m.w=w;m.h=h;runtime(m);redrawTiles(m);
@@ -1045,7 +1049,7 @@ async function exportJSON(m){const d=serialize(m);d.layers={};for(const n of pxL
 async function filesFor(m){
  const dir=m.name+'_배경';const out=[];
  out.push({path:dir+'/배경.png',data:await cvToBlob(compose(m,drawOrder(m,false)))});
- for(const s of m.sit)out.push({path:dir+'/'+s.name+'.png',data:await cvToBlob(m.px[s.name])});
+ for(const s of m.sit)out.push({path:dir+'/'+s.name+'.png',data:await cvToBlob(compose(m,['@'+s.name,s.name]))});
  out.push({path:dir+'/배경.tscn',data:bgTscn(m)});
  out.push({path:dir+'/원본.json',data:await exportJSON(m)});
  out.push({path:m.name+'.tscn',data:starterTscn(m),starter:true});
@@ -1190,7 +1194,7 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
  dots(m){if(!this.on)return'';const o=Object.values(this.others).filter(p=>p.m===m.id);return o.map(p=>`<i title="${esc(p.n)}" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${esc(p.c)};margin-left:4px"></i>`).join('')},
  stat(){if(!this.on)return;const n=Object.keys(this.others).length;const st=$('#stat');st.style.color=this.failed?'#e5484d':'';status(this.failed?'저장 실패 · 다시 시도하는 중 (창을 닫지 마세요)':this.pending?'저장 중…':`같이 편집 · 모두 저장됨${this.lastOk?' ('+this.lastOk+')':''}`);$('#who').textContent=n?`지금 ${n+1}명 (${[this.name,...Object.values(this.others).map(p=>p.n)].join(', ')})`:'지금 나 혼자'},
  r(p){return p?FB.ref(this.db,p):FB.ref(this.db)},
- cellKey(l,x,y){return(l==='w'?'w':TL.findIndex(t=>t.id===l))+'_'+x+'_'+y},
+ cellKey(l,x,y){return(l==='w'?'w':l[0]==='@'?'s'+l.slice(1):TL.findIndex(t=>t.id===l))+'_'+x+'_'+y},
  async chunkURL(c,cx,cy){const k=mk(CH,CH),g=k.getContext('2d');g.drawImage(c,cx*CH,cy*CH,CH,CH,0,0,CH,CH);const d=g.getImageData(0,0,CH,CH).data;let ink=false;for(let i=3;i<d.length;i+=4)if(d[i]){ink=true;break}return ink?k.toDataURL('image/png'):null},
  async push(m,r,k){
   if(!this.on||!m.id)return;const u={},base='maps/'+m.id;
@@ -1217,7 +1221,7 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
  pushDoors(m){if(!this.on)return;const d={};for(const x of m.doors)d[x.id]=this.door(x);this.send({['maps/'+m.id+'/d']:Object.keys(d).length?d:null})},
  async pushFull(m){
   if(!this.on)return;const c={},d={},p={};
-  for(const l of TL){const a=m.tiles[l.id];for(let i=0;i<a.length;i++)if(a[i])c[this.cellKey(l.id,i%m.w,Math.floor(i/m.w))]=a[i]}
+  for(const l of TLm(m)){const a=m.tiles[l.id];for(let i=0;i<a.length;i++)if(a[i])c[this.cellKey(l.id,i%m.w,Math.floor(i/m.w))]=a[i]}
   for(let i=0;i<m.walk.length;i++)if(m.walk[i])c[this.cellKey('w',i%m.w,Math.floor(i/m.w))]=1;
   for(const x of m.doors)d[x.id]=this.door(x);
   for(const n of pxLayers(m)){const cv=m.px[n];for(let cy=0;cy<Math.ceil(cv.height/CH);cy++)for(let cx=0;cx<Math.ceil(cv.width/CH);cx++){const v=await this.chunkURL(cv,cx,cy);if(v)p[n+'~'+cx+'_'+cy]=v}}
@@ -1227,10 +1231,10 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
  // ---- incoming ----
  mine(path,v){if(!this.lp.has(path))return false;const x=this.lp.get(path);if(x===v||(x==null&&v==null)){this.lp.delete(path);return true}return false},
  applyCell(m,key,v){
-  if(this.mine(m.id+'/c/'+key,v))return;const [l,x,y]=key.split('_');const X=+x-0,Y=+y;if(!inMap(m,X,Y))return;const i=I(m,X,Y);
+  if(this.mine(m.id+'/c/'+key,v))return;const mm=/^(.+)_(-?\d+)_(-?\d+)$/.exec(key);if(!mm)return;const [,l,x,y]=mm;const X=+x,Y=+y;if(!inMap(m,X,Y))return;const i=I(m,X,Y);
   const busy=ACT&&ACT.map===m;
   if(l==='w'){const nv=v?1:0;if(busy){if(ACT.w[i]!==m.walk[i])return;ACT.w[i]=nv}m.walk[i]=nv}
-  else{const lid=TL[+l]&&TL[+l].id;if(!lid)return;if(busy){if(ACT.t[lid][i]!==m.tiles[lid][i])return;ACT.t[lid][i]=v||''}setTileRaw(m,lid,X,Y,v||'')}
+  else{const lid=l[0]==='s'?'@'+l.slice(1):TL[+l]&&TL[+l].id;if(!lid)return;if(!m.tiles[lid]){m.tiles[lid]=new Array(m.w*m.h).fill('');m.cv[lid]=mk(m.w*CELL,m.h*CELL)}if(busy&&!ACT.t[lid])ACT.t[lid]=m.tiles[lid].slice();if(busy){if(ACT.t[lid][i]!==m.tiles[lid][i])return;ACT.t[lid][i]=v||''}setTileRaw(m,lid,X,Y,v||'')}
   this.touched(m);
  },
  applyDoor(m,id,v){
@@ -1255,13 +1259,13 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
  onIndex(id,v){
   let m=MAPS.find(x=>x.id===id);
   if(!v){if(m){this.unlisten(id);MAPS=MAPS.filter(x=>x!==m);if(M===m&&MAPS.length)setMap(MAPS[0]);else renderMapList()}return}
-  if(!m){m=newMapObj(v.name,v.w,v.h,v.folder,v.kind);m.id=id;m.org=v.org||{x:0,y:0};for(const n of v.sit||[]){m.sit.push({name:n});m.px[n]=mk(m.w*CELL,m.h*CELL)}MAPS.push(m);MAPS.sort((a,b)=>a.folder.localeCompare(b.folder,'ko')||a.name.localeCompare(b.name,'ko'));this.listenMap(m)}
+  if(!m){m=newMapObj(v.name,v.w,v.h,v.folder,v.kind);m.id=id;m.org=v.org||{x:0,y:0};for(const n of v.sit||[]){m.sit.push({name:n});m.px[n]=mk(m.w*CELL,m.h*CELL)}ensureSit(m);MAPS.push(m);MAPS.sort((a,b)=>a.folder.localeCompare(b.folder,'ko')||a.name.localeCompare(b.name,'ko'));this.listenMap(m)}
   else{
    if(v.w!==m.w||v.h!==m.h){const keep=m===M;resizeMap(m,v.w,v.h);if(keep)redrawTiles(m)}
    m.name=v.name;m.folder=v.folder;m.kind=v.kind;m.org=v.org||{x:0,y:0};
-   const names=v.sit||[];m.sit=names.map(n=>({name:n}));for(const n of names)if(!m.px[n])m.px[n]=mk(m.w*CELL,m.h*CELL);
+   const names=v.sit||[];m.sit=names.map(n=>({name:n}));for(const n of names)if(!m.px[n])m.px[n]=mk(m.w*CELL,m.h*CELL);ensureSit(m);
   }
-  for(const s of m.sit)if(VIS[s.name]===undefined)VIS[s.name]=false;
+  for(const s of m.sit)if(VIS[s.name]===undefined)setVis(s.name,false);ensureSit(m);
   if(!M)setMap(m);else if(m===M){$('#mapSel').innerHTML=MAPS.map(x=>`<option${x===M?' selected':''}>${esc(x.name)}</option>`).join('');renderLayers();renderMapList();draw()}else{$('#mapSel').innerHTML=MAPS.map(x=>`<option${x===M?' selected':''}>${esc(x.name)}</option>`).join('');renderMapList()}
  },
  // ---- sheets ----
@@ -1445,7 +1449,7 @@ window.MBE={SYNC,SNAP,get M(){return M},get MAPS(){return MAPS},bgTscn,starterTs
  const local=[];for(const r of saved){try{const m=deserialize(r.data);for(const s of m.sit)if(!m.px[s.name])m.px[s.name]=mk(m.w*CELL,m.h*CELL);await loadPx(m,r.px||{});local.push(m)}catch(e){}}
  if(on){
   if(!Object.keys(on.idx).length){ // 처음: 내 브라우저 맵을 올려서 시작
-   const seed=local.length?local:[(()=>{const m=newMapObj('새맵',20,15,'집','방');m.sit.push({name:'밤'});m.px['밤']=mk(m.w*CELL,m.h*CELL);return m})()];
+   const seed=local.length?local:[(()=>{const m=newMapObj('새맵',20,15,'집','방');m.sit.push({name:'밤'});m.px['밤']=mk(m.w*CELL,m.h*CELL);ensureSit(m);return m})()];
    for(const m of seed){MAPS.push(m);await SYNC.pushFull(m)}
   }
   SYNC.listenIndex();
@@ -1453,7 +1457,7 @@ window.MBE={SYNC,SNAP,get M(){return M},get MAPS(){return MAPS},bgTscn,starterTs
   if(!localStorage.getItem('mbe-name'))setTimeout(()=>SYNC.askName(),600);
  }else{
   for(const m of local)MAPS.push(m);
-  if(!MAPS.length){const m=newMapObj('새맵',20,15,'집','방');m.sit.push({name:'밤'});m.px['밤']=mk(m.w*CELL,m.h*CELL);MAPS.push(m);m.changed=true}
+  if(!MAPS.length){const m=newMapObj('새맵',20,15,'집','방');m.sit.push({name:'밤'});m.px['밤']=mk(m.w*CELL,m.h*CELL);ensureSit(m);MAPS.push(m);m.changed=true}
  }
  MAPS.sort((a,b)=>a.folder.localeCompare(b.folder,'ko')||a.name.localeCompare(b.name,'ko'));
  let last=null;try{last=localStorage.getItem('mbe-last')}catch(e){}
