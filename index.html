@@ -995,7 +995,7 @@ const PCOL=['#ff4f00','#2f80ed','#27ae60','#bb6bd9','#f2c94c','#eb5757','#56ccf2
 const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),subs:{},importedQ:[],online:{},folder:{},
  dots(m){if(!this.on)return'';const o=Object.values(this.others).filter(p=>p.m===m.id);return o.map(p=>`<i title="${esc(p.n)}" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${esc(p.c)};margin-left:4px"></i>`).join('')},
  stat(){if(!this.on)return;const n=Object.keys(this.others).length;const st=$('#stat');st.style.color=this.failed?'#e5484d':'';status(this.failed?'저장 실패 · 다시 시도하는 중 (창을 닫지 마세요)':this.pending?'저장 중…':`같이 편집 · 모두 저장됨${this.lastOk?' ('+this.lastOk+')':''}`);$('#who').textContent=n?`지금 ${n+1}명 (${[this.name,...Object.values(this.others).map(p=>p.n)].join(', ')})`:'지금 나 혼자'},
- r(p){return FB.ref(this.db,p)},
+ r(p){return p?FB.ref(this.db,p):FB.ref(this.db)},
  cellKey(l,x,y){return(l==='w'?'w':TL.findIndex(t=>t.id===l))+'_'+x+'_'+y},
  async chunkURL(c,cx,cy){const k=mk(CH,CH),g=k.getContext('2d');g.drawImage(c,cx*CH,cy*CH,CH,CH,0,0,CH,CH);const d=g.getImageData(0,0,CH,CH).data;let ink=false;for(let i=3;i<d.length;i+=4)if(d[i]){ink=true;break}return ink?k.toDataURL('image/png'):null},
  async push(m,r,k){
@@ -1009,7 +1009,8 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
  pending:0,queue:{},
  send(u){
   this.pending++;this.stat();
-  FB.update(this.r(''),u).then(()=>{this.pending--;this.lastOk=now();this.stat()}).catch(async e=>{
+  let pr;try{pr=FB.update(this.r(''),u)}catch(e){pr=Promise.reject(e)}
+  pr.then(()=>{this.pending--;this.lastOk=now();this.stat()}).catch(async e=>{
    this.pending--;Object.assign(this.queue,u);this.failed=true;this.stat();
    if(/permission/i.test(e.code||e.message||'')&&!this.asking){this.asking=true;toast('저장 권한이 없어요. 팀 암호를 다시 넣어 주세요.',6000);const ok=await this.askCode();this.asking=false;if(ok)this.retry()}
    else setTimeout(()=>this.retry(),3000);
