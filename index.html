@@ -85,7 +85,7 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 <button id="btnFolder" title="게임 폴더를 연결하면 타일 시트를 바로 읽고, 내보낼 때 게임 폴더에 바로 저장해요">게임 폴더 연결</button>
 <button id="btnCheck">검사</button>
 <button id="btnTest" title="T">걸어 보기</button>
-<button id="btnExport" class="main" title="Ctrl+E">내보내기</button>
+<button id="btnExport" class="main" title="Ctrl+E">현재 맵 다운로드</button>
 <button id="btnName" hidden>내 이름</button><button id="btnHelp" title="?">단축키</button>
 <button id="sideBtn">패널</button>
 </header>
@@ -941,15 +941,26 @@ async function gameDirs(){const out=[];const skip=/^(\.|_|addons$|\.godot$)/;
 function exportDlg(){
  if(FL)commitFL();
  const r=checks().filter(x=>x.bad);
- dialog(`<h3>내보내기</h3>
-<p class="hint">맵마다 <b>${esc(M.folder)}/${esc(M.name)}_배경/</b> 안에 배경.png, 상황 레이어 png, 배경.tscn(그림·걷기칸·문), 원본.json을 만들어요. 가구를 놓을 맵 씬(${esc(M.folder)}/${esc(M.name)}.tscn)은 없을 때만 새로 만들고, 있으면 건드리지 않아서 가구가 안 사라져요.</p>
+ dialog(`<h3>"${esc(M.name)}" 다운로드</h3>
+<div class="fmts" style="display:flex;flex-direction:column;gap:6px;margin:6px 0">
+<label style="justify-content:flex-start;gap:8px"><input type="radio" name="exF" value="game" checked> <span><b>게임 폴더에 바로 넣기</b> <span class="hint">(추천) new-game 폴더를 고르면 알맞은 자리에 다 넣어 줘요. 풀 필요 없어요.</span></span></label>
+<label style="justify-content:flex-start;gap:8px"><input type="radio" name="exF" value="zip"> <span><b>고닷용 묶음 (.zip)</b> <span class="hint">그림·장면·원본 전부. new-game 폴더에 풀면 돼요.</span></span></label>
+<label style="justify-content:flex-start;gap:8px"><input type="radio" name="exF" value="png"> <span><b>배경 그림만 (.png)</b> <span class="hint">보거나 공유할 때</span></span></label>
+<label style="justify-content:flex-start;gap:8px"><input type="radio" name="exF" value="json"> <span><b>원본만 (.json)</b> <span class="hint">백업용. 사이트에 끌어다 놓으면 다시 열려요.</span></span></label>
+</div>
+<p class="hint" id="exInfo">맵 그림은 <b>${esc(M.folder)}/${esc(M.name)}_배경/</b> 안에 들어가요. 가구를 놓을 맵 씬(${esc(M.name)}.tscn)은 없을 때만 새로 만들어서 고닷 작업이 안 사라져요.</p>
 ${r.length?`<p style="color:#e5484d">검사에서 고칠 것 ${r.length}개가 있어요. 그래도 내보낼 수 있어요.</p>`:''}
-<label>"${esc(M.name)}" 저장할 폴더 <select id="exSel"></select></label>
+<label>게임 안 위치 <select id="exSel"></select></label>
 <label id="exNewL" style="display:none">새 폴더 이름 <input type="text" id="exDir" value="${esc(M.folder)}" placeholder="예: 집, 학교/1층"></label>
 <div class="hint">new-game 안의 폴더예요. 다른 맵의 문이 이 맵으로 넘어올 때도 이 경로를 써요.</div>
 <label><span><input type="checkbox" id="exAll"> 모든 맵 내보내기 (${MAPS.length}개)</span></label>
-<div class="row">${FS?'<button class="main" id="exFolder">게임 폴더에 바로 저장</button>':''}<button ${FS?'':'class="main"'} id="exZip">zip으로 받기</button><button id="exJson">원본(.json)만 받기</button><button data-close>닫기</button></div>
-<div class="hint" id="exMsg" style="margin-top:8px">${FS?'':'게임 폴더를 연결하면 zip 없이 게임 폴더에 바로 저장돼요.'}</div>`,b=>{
+<div class="row"><button class="main" id="exGo">다운로드</button><button data-close>닫기</button><button id="exFolder" hidden></button><button id="exZip" hidden></button><button id="exJson" hidden></button><button id="exPng" hidden></button></div>
+<div class="hint" id="exMsg" style="margin-top:8px">다운로드를 누르면 저장할 곳과 이름을 고르는 창이 떠요.</div>`,b=>{
+  b.querySelector('#exGo').onclick=async()=>{const f=b.querySelector('[name=exF]:checked').value;
+   if(f==='game'){if(!FS||(await FS.queryPermission({mode:'readwrite'}))!=='granted'){msg('new-game 폴더를 골라 주세요.');await connectFolder(FS||undefined);if(!FS||(await FS.queryPermission({mode:'readwrite'}))!=='granted')return msg('폴더를 고르지 않았어요.')}b.querySelector('#exFolder').onclick()}
+   else b.querySelector('#ex'+{zip:'Zip',png:'Png',json:'Json'}[f]).onclick()};
+  b.querySelector('#exPng').onclick=async()=>{const ms=maps();for(const m of ms)await saveFile(m.name+'_배경.png',await cvToBlob(compose(m,[...TL.map(l=>l.id),'덧칠'])),msg)};
+  b.querySelectorAll('[name=exF]').forEach(r=>r.onchange=()=>{const v=b.querySelector('[name=exF]:checked').value;b.querySelector('#exInfo').style.display=v==='game'||v==='zip'?'':'none'});
   const sel=b.querySelector('#exSel'),tx=b.querySelector('#exDir'),nl=b.querySelector('#exNewL');
   const fill=list=>{const cur=sel.value||M.folder;const set=[...new Set([M.folder,...list].filter(Boolean))].sort((a,c)=>a.localeCompare(c,'ko'));sel.innerHTML=set.map(f=>`<option${f===cur?' selected':''}>${esc(f)}</option>`).join('')+'<option value="__new">+ 새 폴더 직접 쓰기…</option>'};
   const base=()=>[...MAPS.map(m=>m.folder),'집','길','가게','학교'];fill(base());
@@ -961,7 +972,7 @@ ${r.length?`<p style="color:#e5484d">검사에서 고칠 것 ${r.length}개가 �
   const maps=()=>{fi.onchange();return b.querySelector('#exAll').checked?MAPS:[M]};const msg=t=>b.querySelector('#exMsg').textContent=t;
   b.querySelector('#exZip').onclick=async()=>{msg('만드는 중…');let all=[];for(const m of maps())all=all.concat(await filesFor(m));const z=await zip(all);await saveFile((maps().length>1?'맵_전체':M.name)+'.zip',z,msg)};
   b.querySelector('#exJson').onclick=async()=>{const m=M;await saveFile(m.name+'_원본.json',new Blob([await exportJSON(m)],{type:'application/json'}),msg)};
-  const fb=b.querySelector('#exFolder');if(fb)fb.onclick=async()=>{
+  const fb=b.querySelector('#exFolder');fb.onclick=async()=>{
    try{msg('저장하는 중…');const stamp=new Date();const tag=`${stamp.getFullYear()}${String(stamp.getMonth()+1).padStart(2,'0')}${String(stamp.getDate()).padStart(2,'0')}_${String(stamp.getHours()).padStart(2,'0')}${String(stamp.getMinutes()).padStart(2,'0')}${String(stamp.getSeconds()).padStart(2,'0')}`;
     let written=0,skipped=[],backed=0;
     for(const m of maps()){for(const f of await filesFor(m)){
@@ -976,9 +987,9 @@ ${r.length?`<p style="color:#e5484d">검사에서 고칠 것 ${r.length}개가 �
  });
 }
 async function saveFile(name,blob,msg){
- if(downloads){try{await downloads.save({filename:name,data:blob});msg(`${name}을(를) 받았어요. 게임 폴더(new-game)에 그대로 풀면 돼요.`)}catch(e){msg(e&&e.code==='declined'?'받기를 취소했어요.':'받기가 막혔어요: '+(e.message||e.code||e))}return}
- if(window.showSaveFilePicker){try{const ext=name.split('.').pop();const h=await showSaveFilePicker({suggestedName:name,startIn:'downloads',types:[{description:ext,accept:{[ext==='zip'?'application/zip':'application/json']:['.'+ext]}}]});const w=await h.createWritable();await w.write(blob);await w.close();msg(`${h.name}을(를) 저장했어요. 게임 폴더(new-game)에 그대로 풀면 돼요.`);return}catch(e){if(e&&e.name==='AbortError'){msg('저장을 취소했어요.');return}}}
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);msg(`${name}을(를) 받았어요. 게임 폴더(new-game)에 그대로 풀면 돼요.`);
+ if(downloads){try{await downloads.save({filename:name,data:blob});msg(`${name}을(를) 받았어요.${/\.zip$/.test(name)?' 게임 폴더(new-game)에 그대로 풀면 돼요.':''}`)}catch(e){msg(e&&e.code==='declined'?'받기를 취소했어요.':'받기가 막혔어요: '+(e.message||e.code||e))}return}
+ if(window.showSaveFilePicker){try{const ext=name.split('.').pop();const h=await showSaveFilePicker({suggestedName:name,startIn:'downloads',types:[{description:ext,accept:{[{zip:'application/zip',png:'image/png'}[ext]||'application/json']:['.'+ext]}}]});const w=await h.createWritable();await w.write(blob);await w.close();msg(`${h.name}을(를) 저장했어요.${/\.zip$/.test(h.name)?' 게임 폴더(new-game)에 그대로 풀면 돼요.':''}`);return}catch(e){if(e&&e.name==='AbortError'){msg('저장을 취소했어요.');return}}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);msg(`${name}을(를) 받았어요.${/\.zip$/.test(name)?' 게임 폴더(new-game)에 그대로 풀면 돼요.':''}`);
 }
 
 /* ---------- keys ---------- */
