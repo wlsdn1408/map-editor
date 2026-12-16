@@ -113,13 +113,12 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 <button data-m="dot" data-t="pen" title="연필 (P)"><b>✎</b>연필</button>
 <button data-t="erase" title="지우개 (E)"><b>⌫</b>지우개</button>
 <button data-m="dot" data-t="fill" title="채우기 (G)"><b>◧</b>채우기</button>
-<button data-m="dot" data-t="pick" title="스포이트 (I, Alt+클릭)"><b>◉</b>스포이트</button></div>
+<button data-m="map" data-t="walk" title="이동칸 칠하기 (W)"><b>▩</b>이동칸</button>
+<button data-m="map" data-t="door" title="문 놓기 (D)"><b>⇥</b>문</button><button data-m="dot" data-t="pick" title="스포이트 (I, Alt+클릭)"><b>◉</b>스포이트</button></div>
 <div class="tgl">범위</div><div class="tg">
 <button data-t="sel" title="범위 선택 (M)"><b>⬚</b>선택</button>
 <button id="selMode" title="범위 단위 바꾸기 (Q)">칸 단위</button></div>
-<div class="tgl" data-m="map">길·문</div><div class="tg" data-m="map">
-<button data-m="map" data-t="walk" title="이동칸 칠하기 (W)"><b>▩</b>이동칸</button>
-<button data-m="map" data-t="door" title="문 놓기 (D)"><b>⇥</b>문</button></div>
+
 <div class="tgl">화면·되돌리기</div><div class="tg">
 <button data-t="hand" title="화면 옮기기 (H, 스페이스 누른 채 끌기)"><b>✥</b>손</button>
 <button id="fitB" title="화면 맞추기 (0)"><b>⤢</b>맞추기</button>
@@ -597,7 +596,7 @@ function selDown(p){
  if(SEL&&SEL.mode===selMode&&inRect(SEL,u.x,u.y)){lift();stroke.drag={fx:FL.x,fy:FL.y,u};return}
  stroke.sel={a:u};SEL={mode:selMode,x:u.x,y:u.y,w:1,h:1};
 }
-function selMove(p){const u=selUnit(p);if(stroke.drag&&FL){FL.x=stroke.drag.fx+u.x-stroke.drag.u.x;FL.y=stroke.drag.fy+u.y-stroke.drag.u.y;return}if(stroke.sel){const a=stroke.sel.a;SEL={mode:selMode,x:Math.min(a.x,u.x),y:Math.min(a.y,u.y),w:Math.abs(a.x-u.x)+1,h:Math.abs(a.y-u.y)+1}}}
+function selMove(p){const u=selUnit(p);if(stroke.drag&&FL){FL.x=stroke.drag.fx+u.x-stroke.drag.u.x;FL.y=stroke.drag.fy+u.y-stroke.drag.u.y;syncFLDoors();return}if(stroke.sel){const a=stroke.sel.a;SEL={mode:selMode,x:Math.min(a.x,u.x),y:Math.min(a.y,u.y),w:Math.abs(a.x-u.x)+1,h:Math.abs(a.y-u.y)+1}}}
 function selUp(){if(stroke&&stroke.sel){}clampSel()}
 function clampSel(){if(!SEL)return;const W=SEL.mode==='cell'?M.w:M.w*CELL,H=SEL.mode==='cell'?M.h:M.h*CELL;const x0=Math.max(0,SEL.x),y0=Math.max(0,SEL.y),x1=Math.min(W,SEL.x+SEL.w),y1=Math.min(H,SEL.y+SEL.h);if(x1<=x0||y1<=y0){SEL=null;return}SEL={mode:SEL.mode,x:x0,y:y0,w:x1-x0,h:y1-y0}}
 function copyClip(r){
@@ -615,9 +614,10 @@ function clearRect(r){
   for(const n of pxLayers(M))if(VIS[n]){touch(n,r.x*CELL,r.y*CELL,(r.x+r.w)*CELL,(r.y+r.h)*CELL);M.px[n].getContext('2d').clearRect(r.x*CELL,r.y*CELL,r.w*CELL,r.h*CELL)}return}
  const L=curPxLayer();touch(L,r.x,r.y,r.x+r.w,r.y+r.h);M.px[L].getContext('2d').clearRect(r.x,r.y,r.w,r.h);
 }
-function lift(){if(!SEL)return;begin();const c=copyClip(SEL);const sa=autoWalk;autoWalk=false;clearRect(SEL);autoWalk=sa;FL={mode:SEL.mode,x:SEL.x,y:SEL.y,ox:SEL.x,oy:SEL.y,clip:c,lifted:true};SEL=null}
+function lift(){if(!SEL)return;begin();const c=copyClip(SEL);const sa=autoWalk;autoWalk=false;clearRect(SEL);autoWalk=sa;FL={mode:SEL.mode,x:SEL.x,y:SEL.y,ox:SEL.x,oy:SEL.y,clip:c,lifted:true};if(SEL.mode==='cell'){const r=SEL;FL.doors=M.doors.filter(d=>inRect(r,d.x,d.y)).map(d=>({d,dx:d.x-r.x,dy:d.y-r.y}))}SEL=null}
+function syncFLDoors(){if(!FL||!FL.doors)return;for(const o of FL.doors){o.d.x=Math.max(0,Math.min(M.w-1,FL.x+o.dx));o.d.y=Math.max(0,Math.min(M.h-1,FL.y+o.dy))}}
 function commitFL(){
- if(!FL)return;const f=FL;FL=null;begin();const sa=autoWalk;autoWalk=false;
+ if(!FL)return;syncFLDoors();const f=FL;FL=null;begin();const sa=autoWalk;autoWalk=false;
  if(f.mode==='cell'){const c=f.clip;for(const lid in c.t){const a=c.t[lid];for(let i=0;i<a.length;i++)if(a[i])setTile(M,lid,f.x+i%c.w,f.y+Math.floor(i/c.w),a[i])}
   if(c.walk)for(let i=0;i<c.walk.length;i++){const x=f.x+i%c.w,y=f.y+Math.floor(i/c.w);if(inMap(M,x,y))M.walk[I(M,x,y)]=c.walk[i]}
   for(const n in c.px){if(!M.px[n])continue;touch(n,f.x*CELL,f.y*CELL,(f.x+c.w)*CELL,(f.y+c.h)*CELL);M.px[n].getContext('2d').drawImage(c.px[n],f.x*CELL,f.y*CELL)}
