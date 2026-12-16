@@ -552,7 +552,7 @@ cv.addEventListener('contextmenu',e=>e.preventDefault());
 function onDown(e){
  if(!M||TEST)return;try{cv.setPointerCapture(e.pointerId)}catch(_){}const p=toMap(e);hover=p;
  const right=e.button===2;
- if(e.button===1||e.button===2||spaceDown||tool==='hand'){stroke={pan:true,sx:e.clientX,sy:e.clientY,ox,oy};return}
+ if(e.button===1||e.button===2||spaceDown||tool==='hand'){{const r=cv.getBoundingClientRect();stroke={pan:true,mx:(e.clientX-r.left-ox)/z,my:(e.clientY-r.top-oy)/z}}return}
  if(e.altKey||tool==='pick'){pick(p);return}
  stroke={tool,right,last:p,start:p};
  if(PP&&tool==='door'){if(!inMap(M,p.cx,p.cy))return;const from=PP.from,fd=from.doors.find(d=>d.id===PP.id),tm=M;let d=doorAt(tm,p.cx,p.cy);begin();if(!d){d={id:uid(),name:'문_'+from.name,x:p.cx,y:p.cy,face:defaultFace(tm,p.cx,p.cy),arrive:0,target:'',pair:''};tm.doors.push(d)}end();
@@ -575,7 +575,7 @@ cv.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;onDown(e
 
 cv.addEventListener('pointermove',e=>{
  if(!M)return;const p=toMap(e);SYNC.cursor(p);const ch=!hover||hover.cx!==p.cx||hover.cy!==p.cy||hover.ix!==p.ix||hover.iy!==p.iy;hover=p;
- if(stroke&&stroke.pan){ox=stroke.ox+e.clientX-stroke.sx;oy=stroke.oy+e.clientY-stroke.sy;draw();return}
+ if(stroke&&stroke.pan){const r=cv.getBoundingClientRect();ox=e.clientX-r.left-stroke.mx*z;oy=e.clientY-r.top-stroke.my*z;draw();return}
  if(!stroke){if(ch)draw();return}
  const l=stroke.last;
  switch(stroke.tool){
