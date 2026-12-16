@@ -55,7 +55,10 @@ aside h2 .grow{flex:1}
 #miniBox.min #miniArea{display:none}#miniBox.min{border-bottom:0}
 #miniBox.full{inset:8px;right:8px;top:8px}#miniBox.full #miniArea{flex:1;min-height:0}
 aside .tog{background:none;border:0;padding:0;min-height:24px;font-weight:700;font-size:13px;color:inherit;cursor:pointer}
-#laySec:not(.open) #layBody{display:none}#laySec:not(.open) h2{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.chips button{min-height:28px;font-size:12px;padding:0 8px;opacity:.55}.chips button.on{opacity:1;background:var(--soft);border-color:var(--acc);color:inherit;font-weight:700}
+#modeSw{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:4px}#tools #modeSw button{min-height:34px;flex-direction:row;font-size:13px;font-weight:700}
+.mapBtns{display:grid;grid-template-columns:1fr 1fr;gap:3px}#tools .mapBtns button{min-height:28px;flex-direction:row;font-size:11px;padding:0 2px}
+#tools [hidden]{display:none}
 #sheetSec[hidden]{display:none}
 .list{display:flex;flex-direction:column;gap:2px;max-height:220px;overflow:auto}
 .list button{text-align:left;min-height:32px;display:flex;gap:6px;align-items:center}
@@ -76,7 +79,7 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 .keys kbd{font:12px Geist,monospace;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 6px;white-space:nowrap}
 #fileList{max-height:50vh;overflow:auto;font-size:14px;border:1px solid var(--line);border-radius:6px;padding:6px}
 #fileList label{justify-content:flex-start;margin:2px 0}
-@media(max-width:900px){#body{grid-template-columns:52px minmax(0,1fr)}.tg{grid-template-columns:1fr}#tmaps,.tgl.mp{display:none}aside{position:fixed;right:0;top:52px;bottom:0;width:min(360px,90vw);z-index:5;transform:translateX(100%);transition:transform .2s}aside.open{transform:none}#sideBtn{display:inline-block}}
+@media(max-width:900px){#body{grid-template-columns:52px minmax(0,1fr)}.tg,#modeSw{grid-template-columns:1fr}#tmaps,.tgl.mp,.mapBtns{display:none}aside{position:fixed;right:0;top:52px;bottom:0;width:min(360px,90vw);z-index:5;transform:translateX(100%);transition:transform .2s}aside.open{transform:none}#sideBtn{display:inline-block}}
 #sideBtn{display:none}
 #chat{position:absolute;right:8px;bottom:8px;width:min(320px,calc(100% - 16px));background:var(--panel);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;max-height:45%;font-size:14px;box-shadow:0 4px 16px #0004}
 #chat[hidden]{display:none}
@@ -102,19 +105,21 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 </header>
 <div id="body">
 <nav id="tools" aria-label="도구">
+<div id="modeSw" role="tablist" aria-label="편집 모드"><button id="modeMap" data-mode="map">맵 편집</button><button id="modeDot" data-mode="dot">도트 편집</button></div>
 <div class="tgl mp">맵 (눌러서 열기)</div><div id="tmaps"></div>
+<div class="mapBtns mp"><button id="newMap">새 맵</button><button id="openFile">파일 불러오기</button><button id="mapSet">맵 설정</button><button id="mapDup">복제</button><button id="mapDel">삭제</button><button id="mapSnap">기록·되살리기</button><button id="importGame" hidden style="grid-column:1/3">게임 폴더 맵 불러오기</button></div>
 <div class="tgl">그리기</div><div class="tg">
-<button data-t="tile" title="타일 깔기 (B)"><b>▦</b>타일</button>
-<button data-t="pen" title="연필 (P)"><b>✎</b>연필</button>
+<button data-m="map" data-t="tile" title="타일 깔기 (B)"><b>▦</b>타일</button>
+<button data-m="dot" data-t="pen" title="연필 (P)"><b>✎</b>연필</button>
 <button data-t="erase" title="지우개 (E)"><b>⌫</b>지우개</button>
-<button data-t="fill" title="채우기 (G)"><b>◧</b>채우기</button>
-<button data-t="pick" title="스포이트 (I, Alt+클릭)"><b>◉</b>스포이트</button></div>
+<button data-m="dot" data-t="fill" title="채우기 (G)"><b>◧</b>채우기</button>
+<button data-m="dot" data-t="pick" title="스포이트 (I, Alt+클릭)"><b>◉</b>스포이트</button></div>
 <div class="tgl">범위</div><div class="tg">
 <button data-t="sel" title="범위 선택 (M)"><b>⬚</b>선택</button>
 <button id="selMode" title="범위 단위 바꾸기 (Q)">칸 단위</button></div>
-<div class="tgl">길·문</div><div class="tg">
-<button data-t="walk" title="이동칸 칠하기 (W)"><b>▩</b>이동칸</button>
-<button data-t="door" title="문 놓기 (D)"><b>⇥</b>문</button></div>
+<div class="tgl" data-m="map">길·문</div><div class="tg" data-m="map">
+<button data-m="map" data-t="walk" title="이동칸 칠하기 (W)"><b>▩</b>이동칸</button>
+<button data-m="map" data-t="door" title="문 놓기 (D)"><b>⇥</b>문</button></div>
 <div class="tgl">화면·되돌리기</div><div class="tg">
 <button data-t="hand" title="화면 옮기기 (H, 스페이스 누른 채 끌기)"><b>✥</b>손</button>
 <button id="fitB" title="화면 맞추기 (0)"><b>⤢</b>맞추기</button>
@@ -123,11 +128,10 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 </nav>
 <div id="wrap"><canvas id="cv" aria-label="맵 편집 화면"></canvas><div id="hud"></div><div id="toast" hidden></div><div id="fade"></div><div id="miniBox"><div id="miniHead">미니맵<button id="miniPin" title="편집 화면에 꽉 차게 보기">📌 크게</button><button id="miniMin">접기</button></div><div id="miniArea"><canvas id="mini" aria-label="미니맵"></canvas></div></div><div id="chat" hidden><div id="chatHead">채팅 <select id="chatRoom" aria-label="채팅방"></select><button id="chatAdd" title="채팅방 만들기">+방</button><button id="chatDel" title="이 채팅방 지우기">삭제</button><span id="chatBadge" hidden></span><button id="chatMin">접기</button></div><div id="chatLog" aria-live="polite"></div><form id="chatForm"><input id="chatIn" maxlength="300" placeholder="메시지 (/ 키로 바로 쓰기)" aria-label="채팅 메시지" autocomplete="off"><button class="main">보내기</button></form></div></div>
 <aside id="side">
-<section><h2>맵 목록<span class="grow"></span><button id="newMap" style="min-height:28px;font-size:12px">새 맵</button><button id="openFile" style="min-height:28px;font-size:12px">파일 불러오기</button></h2>
-<div class="list" id="mapList"></div>
-<div class="row"><button id="mapSet">맵 설정</button><button id="mapDup">복제</button><button id="mapDel">삭제</button><button id="mapSnap">기록·되살리기</button><button id="importGame" hidden>게임 폴더 맵 불러오기</button></div></section>
-<section id="laySec"><h2><button id="layTog" class="tog" aria-expanded="false">▸ 레이어</button><span class="hint" id="layCur"></span><span class="grow"></span><button id="addSit" style="min-height:28px;font-size:12px">상황 레이어 +</button></h2><div id="layBody"><div id="layers"></div>
-<div class="hint">상황 레이어(밤·꿈 등)는 모든 맵에서 같은 이름으로 만들고, 게임에서는 기본으로 숨겨져요.</div></div></section>
+<div id="mapList" hidden></div>
+<section id="laySec"><h2>현재 레이어</h2>
+<div class="row" style="margin-top:0;flex-wrap:nowrap"><select id="laySel" style="flex:1;min-width:0" aria-label="현재 레이어"></select><button id="layDel" hidden>삭제</button><button id="addSit" hidden></button></div>
+<div class="hint" style="margin-top:8px">보이기 (눌러서 켜고 끄기)</div><div id="layers" class="chips"></div></section>
 <section id="optBox"><h2 id="optTitle">타일</h2><div id="opts"></div></section>
 <section id="sheetSec"><h2>타일 시트<span class="grow"></span><button id="palZoom" style="min-height:28px;font-size:12px">맞춤</button><button id="addSheet" style="min-height:28px;font-size:12px">시트 추가</button></h2>
 <div id="shareSheets" class="row" hidden></div>
@@ -385,21 +389,27 @@ $('#miniPin').onclick=()=>miniFull(!$('#miniBox').classList.contains('full'));
 $('#miniMin').onclick=()=>{const b=$('#miniBox');const v=!b.classList.contains('min');if(v)miniFull(false);b.classList.toggle('min',v);$('#miniMin').textContent=v?'펴기':'접기';try{v?localStorage.setItem('mbe-minimin','1'):localStorage.removeItem('mbe-minimin')}catch(e){}};
 try{if(localStorage.getItem('mbe-minimin')){$('#miniBox').classList.add('min');$('#miniMin').textContent='펴기'}}catch(e){}
 addEventListener('resize',()=>{miniDirty=true});
-$('#layTog').onclick=()=>{const o=!$('#laySec').classList.contains('open');$('#laySec').classList.toggle('open',o);$('#layTog').textContent=(o?'▾':'▸')+' 레이어';$('#layTog').setAttribute('aria-expanded',o);try{localStorage.setItem('mbe-layopen',o?'1':'')}catch(e){}};
-try{if(localStorage.getItem('mbe-layopen')==='1')$('#layTog').onclick()}catch(e){}
 
 /* ---------- layers panel ---------- */
+const MODE=()=>isTL(AL)?'map':'dot';
+function applyMode(){const md=MODE();document.querySelectorAll('#tools [data-m]').forEach(e=>e.hidden=e.dataset.m!==md);$('#modeMap').classList.toggle('on',md==='map');$('#modeDot').classList.toggle('on',md==='dot');
+ if(md==='dot'&&['tile','walk','door'].includes(tool)){setTool('pen');setSelMode('dot')}else if(md==='map'&&['pen','fill','pick'].includes(tool)){setTool('tile');setSelMode('cell')}}
+function setMode(md){if(MODE()===md)return;if(FL)commitFL();
+ if(md==='map'){AL=window.__lastTL||SH[stamp.key]?.layer||'Floor';if(!['tile','erase','sel','hand','walk','door'].includes(tool))tool='tile';setSelMode('cell')}
+ else{AL=window.__lastPX&&pxLayers(M).includes(window.__lastPX)?window.__lastPX:'덧칠';if(!['pen','erase','fill','pick','sel','hand'].includes(tool))tool='pen';setSelMode('dot')}
+ VIS[AL]=true;renderLayers();setTool(tool);draw()}
+$('#modeMap').onclick=()=>setMode('map');$('#modeDot').onclick=()=>setMode('dot');
 function renderLayers(){
- const rows=[];
- const L=(id,n,kind)=>`<div class="lay${AL===id?' on':''}" data-l="${esc(id)}"><button class="eye${VIS[id]?' on':''}" data-v="${esc(id)}" aria-label="${esc(n)} 보이기">${VIS[id]?'보임':'숨김'}</button>${esc(n)}<span class="k">${kind}</span>${kind==='상황'?`<button class="eye" data-del="${esc(id)}" aria-label="${esc(n)} 레이어 삭제">삭제</button>`:''}</div>`;
- for(const s of [...M.sit].reverse())rows.push(L(s.name,s.name,'상황'));
- rows.push(L('덧칠','덧칠','도트'));
- for(const l of [...TL].reverse())rows.push(L(l.id,l.n,'타일'));
- rows.push(`<div class="lay"><button class="eye${VIS.walk?' on':''}" data-v="walk">${VIS.walk?'보임':'숨김'}</button>이동칸 표시<span class="k">1</span></div>`);
- rows.push(`<div class="lay"><button class="eye${VIS.door?' on':''}" data-v="door">${VIS.door?'보임':'숨김'}</button>문 표시<span class="k">2</span></div>`);
- rows.push(`<div class="lay"><button class="eye${VIS.grid?' on':''}" data-v="grid">${VIS.grid?'보임':'숨김'}</button>격자<span class="k">3</span></div>`);
- $('#layers').innerHTML=rows.join('');$('#layCur').textContent='지금: '+(isTL(AL)?TL.find(l=>l.id===AL).n:AL);
+ if(isTL(AL))window.__lastTL=AL;else window.__lastPX=AL;
+ const md=MODE();const opts=md==='map'?[...TL].reverse().map(l=>[l.id,l.n+' (타일)']):[...[...M.sit].reverse().map(s=>[s.name,s.name+' (상황)']),['덧칠','덧칠 (도트)']];
+ $('#laySel').innerHTML=opts.map(([id,n])=>`<option value="${esc(id)}"${id===AL?' selected':''}>${esc(n)}${VIS[id]?'':' · 숨김'}</option>`).join('')+'<option value="__new">+ 새로 만들기 (상황 레이어)…</option>';
+ $('#layDel').hidden=!M.sit.some(s=>s.name===AL);
+ const C=(k,n)=>`<button class="${VIS[k]?'on':''}" data-v="${esc(k)}" aria-pressed="${!!VIS[k]}">${esc(n)}</button>`;
+ $('#layers').innerHTML=[...M.sit.map(s=>C(s.name,s.name)),C('덧칠','덧칠'),...[...TL].reverse().map(l=>C(l.id,l.n)),C('walk','이동칸 1'),C('door','문 2'),C('grid','격자 3')].join('');
+ applyMode();
 }
+$('#laySel').onchange=e=>{const v=e.target.value;if(v==='__new'){renderLayers();$('#addSit').onclick();return}AL=v;VIS[v]=true;renderLayers();renderOpts();draw()};
+$('#layDel').onclick=()=>{const n=AL;ask(`"${n}" 상황 레이어를 이 맵에서 지울까요? 그린 것도 같이 지워져요.`,'지우기',()=>{M.sit=M.sit.filter(s=>s.name!==n);delete M.px[n];AL='덧칠';M.undo=[];M.redo=[];dirty();SYNC.pushFull(M);renderLayers();draw()})};
 $('#layers').addEventListener('click',e=>{
  const v=e.target.closest('[data-v]'),dl=e.target.closest('[data-del]'),l=e.target.closest('[data-l]');
  if(dl){const n=dl.dataset.del;ask(`"${n}" 상황 레이어를 이 맵에서 지울까요? 그린 것도 같이 지워져요.`,'지우기',()=>{M.sit=M.sit.filter(s=>s.name!==n);delete M.px[n];if(AL===n)AL='덧칠';M.undo=[];M.redo=[];dirty();SYNC.pushFull(M);renderLayers();draw()});return}
@@ -418,7 +428,7 @@ $('#addSit').onclick=()=>{
 /* ---------- options panel ---------- */
 function renderOpts(){
  if(!M)return;
- {const sh=!(tool==='tile'||tool==='fill'&&isTL(AL));const was=$('#sheetSec').hidden;$('#sheetSec').hidden=sh;if(was&&!sh)requestAnimationFrame(()=>drawPal())}
+ {const sh=tool!=='tile';const was=$('#sheetSec').hidden;$('#sheetSec').hidden=sh;if(was&&!sh)requestAnimationFrame(()=>drawPal())}
  const o=$('#opts');let h='';
  const tn={tile:'타일 깔기',pen:'연필',erase:'지우개',fill:'채우기',pick:'스포이트',sel:'범위 선택',walk:'이동칸 칠하기',door:'문',hand:'손'}[tool];
  $('#optTitle').textContent=tn+' · '+(isTL(AL)?TL.find(l=>l.id===AL).n+' 레이어':AL+' 레이어');
@@ -470,8 +480,9 @@ function renderOpts(){
 function setTool(t){
  if(FL&&t!=='sel')commitFL();
  tool=t;document.querySelectorAll('#tools [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
- if(t==='pen'&&isTL(AL)){AL='덧칠';renderLayers()}
- if(t==='tile'&&!isTL(AL)){AL=SH[stamp.key]?.layer||'Floor';renderLayers()}
+ if(['pen','fill','pick'].includes(t)&&isTL(AL)){AL=window.__lastPX&&M&&pxLayers(M).includes(window.__lastPX)?window.__lastPX:'덧칠';setSelMode('dot');renderLayers()}
+ if(['walk','door'].includes(t)&&!isTL(AL)){AL=window.__lastTL||'Floor';setSelMode('cell');renderLayers()}
+ if(t==='tile'&&!isTL(AL)){AL=SH[stamp.key]?.layer||window.__lastTL||'Floor';setSelMode('cell');renderLayers()}
  if(t!=='door')PP=null;
  renderOpts();draw();
 }
