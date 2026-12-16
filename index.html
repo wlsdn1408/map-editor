@@ -1218,7 +1218,7 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
 
 /* ---------- 기록(스냅샷) ---------- */
 const SNAP={
- every:10*60*1000,keepLocal:60,keepOnline:30,
+ every:10*60*1000,keepLocal:60,keepOnline:10,
  async take(m,why){
   const json=await exportJSON(m);const at=Date.now();
   await dbPut('snaps',{k:m.id+'|'+at,mapId:m.id,name:m.name,at,why:why||'자동',json});
@@ -1238,7 +1238,7 @@ const SNAP={
   let online=[];if(SYNC.on){try{const v=(await FB.get(SYNC.r('snapIndex/'+m.id))).val()||{};online=Object.entries(v).map(([k,x])=>({at:+k,...x})).sort((a,b)=>b.at-a.at)}catch(e){}}
   const row=(x,src)=>`<label style="justify-content:flex-start;gap:8px"><input type="radio" name="sn" value="${src}|${x.k||x.at}"> ${this.fmt(x.at)} <span class="hint">${esc(x.why||'자동')}${x.by?' · '+esc(x.by):''}</span></label>`;
   dialog(`<h3>"${esc(m.name)}" 기록·되살리기</h3>
-<p class="hint">바뀐 맵은 10분마다 자동으로 기록돼요(온라인 30개, 이 브라우저 60개). 되살리면 그 전에 지금 상태도 한 번 기록해 둬서 되돌릴 수 있어요. 같이 편집 중인 사람에게도 되살린 모습이 바로 보여요.</p>
+<p class="hint">바뀐 맵은 10분마다 자동으로 기록돼요(온라인 10개, 이 브라우저 60개). 되살리면 그 전에 지금 상태도 한 번 기록해 둬서 되돌릴 수 있어요. 같이 편집 중인 사람에게도 되살린 모습이 바로 보여요.</p>
 <div class="row"><button id="snNow">지금 기록하기</button></div>
 <h3 style="font-size:14px;margin-top:12px">온라인 기록 (같이 쓰는 사람 모두)</h3><div id="fileList">${online.length?online.map(x=>row(x,'on')).join(''):'<span class="hint">아직 없어요.</span>'}</div>
 <h3 style="font-size:14px;margin-top:12px">이 브라우저 기록</h3><div id="fileList">${local.length?local.map(x=>row(x,'lo')).join(''):'<span class="hint">아직 없어요.</span>'}</div>
