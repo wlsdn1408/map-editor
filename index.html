@@ -160,7 +160,7 @@ body.testing #joy{display:block;position:absolute;left:50%;transform:translateX(
 <div class="row" style="margin-top:0;flex-wrap:nowrap"><select id="laySel" style="flex:1;min-width:0" aria-label="현재 레이어"></select><button id="layDel" hidden>삭제</button><button id="addSit" hidden></button></div>
 <div class="hint" style="margin-top:8px">보이기 (눌러서 켜고 끄기)</div><div id="layers" class="chips"></div></section>
 <section id="optBox"><h2 id="optTitle">타일</h2><div id="opts"></div></section>
-<section id="sheetSec"><h2>타일 시트<span class="grow"></span><button id="palZoom" style="min-height:28px;font-size:12px">맞춤</button><button id="addSheet" style="min-height:28px;font-size:12px">시트 추가</button></h2>
+<section id="sheetSec"><div id="stBox" style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><canvas id="stPrev" width="64" height="64" style="width:64px;height:64px;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;background:repeating-conic-gradient(#8884 0 25%,#0000 0 50%) 0 0/8px 8px;flex:0 0 auto"></canvas><div style="flex:1;min-width:0"><div class="hint">지금 고른 타일 · <span id="stInfo"></span></div><div class="row" style="margin-top:4px;gap:4px"><button id="stH" title="좌우 반전 (F)">↔ 좌우</button><button id="stV" title="상하 반전 (Shift+F)">↕ 상하</button><button id="stR" title="90도 돌리기 (R)">⟳ 90°</button><button id="st0" title="원래대로">원래</button></div></div></div><h2>타일 시트<span class="grow"></span><button id="palZoom" style="min-height:28px;font-size:12px">맞춤</button><button id="addSheet" style="min-height:28px;font-size:12px">시트 추가</button></h2>
 <div id="shareSheets" class="row" hidden></div>
 <select id="sheetSel" style="width:100%"></select>
 <div class="hint" id="palInfo" style="margin:4px 0">끌어서 여러 칸을 한 번에 고를 수 있어요.</div>
@@ -206,6 +206,19 @@ function mk(w,h){const c=document.createElement('canvas');c.width=Math.max(1,w);
 function uid(){return Math.random().toString(36).slice(2,9)}
 function parseT(v){if(!v)return null;const p=v.split(':');return{k:p[0],x:+p[1],y:+p[2],f:+(p[3]||0)}}
 function tv(k,x,y,f){return k+':'+x+':'+y+':'+(f||0)}
+let SF=0;// 붙일 방향: 1 좌우, 2 상하, 4 대각(회전용)
+const FMAT=f=>{let m=[1,0,0,1];const mul=(a,b)=>[a[0]*b[0]+a[1]*b[2],a[0]*b[1]+a[1]*b[3],a[2]*b[0]+a[3]*b[2],a[2]*b[1]+a[3]*b[3]];if(f&4)m=mul([0,1,1,0],m);if(f&1)m=mul([-1,0,0,1],m);if(f&2)m=mul([1,0,0,-1],m);return m};
+function fCompose(pre,f){const a=FMAT(pre),b=FMAT(f);const r=[a[0]*b[0]+a[1]*b[2],a[0]*b[1]+a[1]*b[3],a[2]*b[0]+a[3]*b[2],a[2]*b[1]+a[3]*b[3]];for(let k=0;k<8;k++){const q=FMAT(k);if(q.every((v,i)=>v===r[i]))return k}return 0}
+function stampDims(){return SF&4?[stamp.h,stamp.w]:[stamp.w,stamp.h]}
+const stampOK=()=>!!(stamp.cells||SH[stamp.key]);
+function stampAt(x,y,lid){const [W,H]=stampDims();if(SF&1)x=W-1-x;if(SF&2)y=H-1-y;let i=x,j=y;if(SF&4){i=y;j=x}
+ if(stamp.cells){const a=stamp.cells[lid||AL];const v=a&&a[j*stamp.w+i];if(!v)return '';const t=parseT(v);return tv(t.k,t.x,t.y,fCompose(SF,t.f))}
+ return tv(stamp.key,stamp.x+i,stamp.y+j,SF)}
+const stampLayers=()=>stamp.cells?TL.map(l=>l.id).filter(id=>stamp.cells[id]):[AL];
+function stampCanvas(){const [W,H]=stampDims();const c=mk(W*CELL,H*CELL),g=c.getContext('2d');g.imageSmoothingEnabled=false;if(stampOK())for(const lid of stampLayers())for(let y=0;y<H;y++)for(let x=0;x<W;x++){const v=stampAt(x,y,lid);if(v)drawTile(g,v,x*CELL,y*CELL)}return c}
+function setSF(f){SF=f;stampPrev();draw()}
+function stampPrev(){const c=document.getElementById('stPrev');if(!c)return;const k=stampCanvas();const m=Math.max(k.width,k.height),sz=64;c.width=sz;c.height=sz;const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.clearRect(0,0,sz,sz);if(m){const w=k.width*sz/m,h=k.height*sz/m;g.drawImage(k,(sz-w)/2,(sz-h)/2,w,h)}
+ const [W,H]=stampDims();const t=document.getElementById('stInfo');if(t)t.textContent=`${stamp.cells?'맵에서 복사 · ':''}${W}×${H}칸${SF?' · '+({1:'좌우 반전',2:'상하 반전',3:'180°',5:'90°',6:'270°',4:'90°+좌우 반전',7:'90°+상하 반전'})[SF]:''}`}
 function isTL(id){return TL.some(l=>l.id===id)}
 function pxLayers(m){return['덧칠',...m.sit.map(s=>s.name)]}
 function inMap(m,x,y){return x>=0&&y>=0&&x<m.w&&y<m.h}
@@ -276,7 +289,7 @@ function drawTile(c,v,dx,dy){
  const t=parseT(v);const s=t&&SH[t.k];
  if(!s||!s.img){c.fillStyle='#f0f';c.fillRect(dx+8,dy+8,16,16);return}
  if(!t.f){c.drawImage(s.img,t.x*CELL,t.y*CELL,CELL,CELL,dx,dy,CELL,CELL);return}
- c.save();c.translate(dx+(t.f&1?CELL:0),dy+(t.f&2?CELL:0));c.scale(t.f&1?-1:1,t.f&2?-1:1);c.drawImage(s.img,t.x*CELL,t.y*CELL,CELL,CELL,0,0,CELL,CELL);c.restore();
+ c.save();c.translate(dx+(t.f&1?CELL:0),dy+(t.f&2?CELL:0));c.scale(t.f&1?-1:1,t.f&2?-1:1);if(t.f&4)c.transform(0,1,1,0,0,0);c.drawImage(s.img,t.x*CELL,t.y*CELL,CELL,CELL,0,0,CELL,CELL);c.restore();
 }
 function setTileRaw(m,lid,x,y,v){
  if(!inMap(m,x,y))return false;const i=I(m,x,y);if(m.tiles[lid][i]===v)return false;
@@ -387,7 +400,7 @@ function render(){
  if(FL){const k=FL.mode==='cell'?S:z;ctx.strokeStyle='#ff4f00';ctx.setLineDash([5,3]);ctx.strokeRect(ox+FL.x*k+.5,oy+FL.y*k+.5,FL.clip.w*k-1,FL.clip.h*k-1);ctx.setLineDash([])}
  // hover preview
  if(hover&&!TEST&&!stroke?.pan&&!PREV&&!(typeof MOB!=='undefined'&&MOB.matches)&&!lastTouch){
-  if(tool==='tile'&&SH[stamp.key]&&isTL(AL)){const s=SH[stamp.key];ctx.globalAlpha=.6;ctx.imageSmoothingEnabled=false;ctx.drawImage(s.img,stamp.x*CELL,stamp.y*CELL,stamp.w*CELL,stamp.h*CELL,ox+hover.cx*S,oy+hover.cy*S,stamp.w*S,stamp.h*S);ctx.globalAlpha=1;ctx.strokeStyle='#ff4f00';ctx.strokeRect(ox+hover.cx*S+.5,oy+hover.cy*S+.5,stamp.w*S-1,stamp.h*S-1)}
+  if(tool==='tile'&&stampOK()&&isTL(AL)){const k=stampCanvas();const [W,H]=stampDims();ctx.globalAlpha=.6;ctx.imageSmoothingEnabled=false;ctx.drawImage(k,ox+hover.cx*S,oy+hover.cy*S,W*S,H*S);ctx.globalAlpha=1;ctx.strokeStyle='#ff4f00';ctx.strokeRect(ox+hover.cx*S+.5,oy+hover.cy*S+.5,W*S-1,H*S-1)}
   else if((tool==='pen'||tool==='erase')&&!isTL(AL)){const o=Math.floor(BS/2);ctx.strokeStyle='#ff4f00';ctx.strokeRect(ox+(hover.ix-o)*z+.5,oy+(hover.iy-o)*z+.5,BS*z-1,BS*z-1)}
   else{ctx.strokeStyle='rgba(255,79,0,.9)';ctx.strokeRect(ox+hover.cx*S+.5,oy+hover.cy*S+.5,S-1,S-1)}
  }
@@ -427,6 +440,7 @@ function setMode(md){if(MODE()===md)return;if(FL)commitFL();
  if(md==='map'){AL=window.__lastTL||SH[stamp.key]?.layer||'Floor';if(!['tile','erase','sel','hand','walk','door'].includes(tool))tool='tile';setSelMode('cell')}
  else{AL=window.__lastPX&&pxLayers(M).includes(window.__lastPX)?window.__lastPX:'덧칠';if(!['pen','erase','fill','pick','sel','hand'].includes(tool))tool='pen';setSelMode('dot')}
  VIS[AL]=true;renderLayers();setTool(tool);draw()}
+$('#stH').onclick=()=>setSF(fCompose(1,SF));$('#stV').onclick=()=>setSF(fCompose(2,SF));$('#stR').onclick=()=>setSF(fCompose(5,SF));$('#st0').onclick=()=>setSF(0);
 $('#modeMap').onclick=()=>setMode('map');$('#modeDot').onclick=()=>setMode('dot');
 function renderLayers(){
  if(isTL(AL))window.__lastTL=AL;else window.__lastPX=AL;
@@ -520,12 +534,12 @@ function setSelMode(m){m=M?(isTL(AL)?'cell':'dot'):m;if(FL&&selMode!==m)commitFL
 /* ---------- palette ---------- */
 let palSel=null;
 function palS(){const s=SH[curSheet];if(!s)return 1;if(palScale)return palScale;return Math.max(.25,Math.min(1.5,($('#palWrap').clientWidth-2)/(s.cols*CELL)))}
-function drawPal(){
+function drawPal(){setTimeout(stampPrev,0);
  const c=$('#pal'),s=SH[curSheet];if(!s){c.width=1;c.height=1;$('#palInfo').textContent='이 시트 그림이 없어요. 시트 추가로 png를 넣어 주세요.';return}
  const k=palS();c.width=Math.round(s.cols*CELL*k);c.height=Math.round(s.rows*CELL*k);const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(s.img,0,0,s.cols*CELL,s.rows*CELL,0,0,c.width,c.height);
  g.strokeStyle='rgba(255,255,255,.12)';g.beginPath();for(let x=0;x<=s.cols;x++){g.moveTo(x*CELL*k+.5,0);g.lineTo(x*CELL*k+.5,c.height)}for(let y=0;y<=s.rows;y++){g.moveTo(0,y*CELL*k+.5);g.lineTo(c.width,y*CELL*k+.5)}g.stroke();
  if(stamp.key===curSheet){g.strokeStyle='#ff4f00';g.lineWidth=2;g.strokeRect(stamp.x*CELL*k+1,stamp.y*CELL*k+1,stamp.w*CELL*k-2,stamp.h*CELL*k-2)}
- $('#palInfo').textContent=`${s.name} · ${s.cols}×${s.rows}칸 · 고른 것 ${stamp.key===curSheet?`${stamp.x},${stamp.y} (${stamp.w}×${stamp.h})`:'없음'} · 끌어서 여러 칸 고르기`;
+ $('#palInfo').textContent=`${s.name} · ${s.cols}×${s.rows}칸 · 고른 것 ${stamp.key===curSheet?`${stamp.x},${stamp.y} (${stamp.w}×${stamp.h})`:stamp.cells?'맵에서 복사한 것':'없음'} · 끌어서 여러 칸 고르기`;
 }
 const pal=$('#pal');
 function palCell(e){const r=pal.getBoundingClientRect(),k=palS();const s=SH[curSheet];return{x:Math.max(0,Math.min(s.cols-1,Math.floor((e.clientX-r.left)/(CELL*k)))),y:Math.max(0,Math.min(s.rows-1,Math.floor((e.clientY-r.top)/(CELL*k))))}}
@@ -546,7 +560,7 @@ $('#sheetIn').onchange=async e=>{for(const f of e.target.files)await sheetFromFi
 function curPxLayer(){return isTL(AL)?'덧칠':AL}
 function line(x0,y0,x1,y1,fn){const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy;for(let i=0;i<5000;i++){fn(x0,y0);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}}
 function dab(x,y,erase){const L=curPxLayer(),c=M.px[L],o=Math.floor(BS/2);touch(L,x-o,y-o,x-o+BS,y-o+BS);const g=c.getContext('2d');if(erase)g.clearRect(x-o,y-o,BS,BS);else{g.fillStyle=COL;g.fillRect(x-o,y-o,BS,BS)}}
-function placeStamp(ax,ay){if(!SH[stamp.key])return toast('시트 그림이 없어요.');for(let j=0;j<stamp.h;j++)for(let i=0;i<stamp.w;i++)setTile(M,AL,ax+i,ay+j,tv(stamp.key,stamp.x+i,stamp.y+j,0))}
+function placeStamp(ax,ay){if(!stampOK())return toast('시트 그림이 없어요.');const [W,H]=stampDims();for(const lid of stampLayers())for(let j=0;j<H;j++)for(let i=0;i<W;i++){const v=stampAt(i,j,lid);if(v||!stamp.cells)setTile(M,lid,ax+i,ay+j,v)}}
 function doorAt(m,x,y){return m.doors.find(d=>d.x===x&&d.y===y)}
 function doorDialog(x,y){const ds=M.doors.filter(d=>d.x===x&&d.y===y);const FN=['위','아래','왼쪽','오른쪽'];
  const add=()=>{begin();const d={id:uid(),name:freeDoorName(M,'문_새문'),x,y,face:defaultFace(M,x,y),arrive:0,target:'',pair:''};M.doors.push(d);end();DSEL=d.id;closeDlg();renderOpts();draw();if(MOB.matches)drawer('side');toast(`${d.name}을(를) 놓았어요. 오른쪽 패널에서 이름과 연결을 정하세요.`)};
@@ -589,7 +603,7 @@ let LMV=null,lastTouch=false;cv.addEventListener('pointerdown',e=>{lastTouch=e.p
  if(!stroke){if(ch)draw();return}
  const l=stroke.last;
  switch(stroke.tool){
-  case 'tile':if(p.cx!==l.cx||p.cy!==l.cy){if(stroke.right)line(l.cx,l.cy,p.cx,p.cy,(x,y)=>setTile(M,AL,x,y,''));else{const s=stroke.start;const ax=s.cx+Math.floor((p.cx-s.cx)/stamp.w)*stamp.w,ay=s.cy+Math.floor((p.cy-s.cy)/stamp.h)*stamp.h;placeStamp(ax,ay)}}break;
+  case 'tile':if(p.cx!==l.cx||p.cy!==l.cy){if(stroke.right)line(l.cx,l.cy,p.cx,p.cy,(x,y)=>setTile(M,AL,x,y,''));else{const s=stroke.start;const [W,H]=stampDims();const ax=s.cx+Math.floor((p.cx-s.cx)/W)*W,ay=s.cy+Math.floor((p.cy-s.cy)/H)*H;placeStamp(ax,ay)}}break;
   case 'pen':case 'erase':if(stroke.tool==='erase'&&isTL(AL)){line(l.cx,l.cy,p.cx,p.cy,(x,y)=>setTile(M,AL,x,y,''));break}line(l.ix,l.iy,p.ix,p.iy,(x,y)=>dab(x,y,stroke.right||stroke.tool==='erase'));break;
   case 'walk':line(l.cx,l.cy,p.cx,p.cy,(x,y)=>{if(inMap(M,x,y))M.walk[I(M,x,y)]=stroke.val});break;
   case 'door':if(stroke.door&&!stroke.moved&&LMV&&Math.hypot(LMV.clientX-stroke.sx,LMV.clientY-stroke.sy)<14)break;if(stroke.door&&inMap(M,p.cx,p.cy)&&(p.cx!==stroke.door.x||p.cy!==stroke.door.y)){stroke.moved=true;stroke.door.x=p.cx;stroke.door.y=p.cy;DSEL=stroke.door.id}break;
@@ -614,7 +628,7 @@ function fill(p,right){
   const box=SEL&&SEL.mode==='cell'?SEL:{x:0,y:0,w:M.w,h:M.h};
   const seen=new Uint8Array(M.w*M.h),st=[[p.cx,p.cy]];let n=0;
   while(st.length){const [x,y]=st.pop();if(x<box.x||y<box.y||x>=box.x+box.w||y>=box.y+box.h)continue;const i=I(M,x,y);if(seen[i]||a[i]!==from)continue;seen[i]=1;n++;
-   const v=to!==null?to:tv(stamp.key,stamp.x+(((x-p.cx)%stamp.w)+stamp.w)%stamp.w,stamp.y+(((y-p.cy)%stamp.h)+stamp.h)%stamp.h,0);setTile(M,AL,x,y,v);st.push([x+1,y],[x-1,y],[x,y+1],[x,y-1])}
+   const [SW,SHh]=stampDims();const v=to!==null?to:(stampAt((((x-p.cx)%SW)+SW)%SW,(((y-p.cy)%SHh)+SHh)%SHh,AL)||stampAt((((x-p.cx)%SW)+SW)%SW,(((y-p.cy)%SHh)+SHh)%SHh,stampLayers()[0]));setTile(M,AL,x,y,v);st.push([x+1,y],[x-1,y],[x,y+1],[x,y-1])}
   return;
  }
  const L=curPxLayer(),c=M.px[L],W=c.width,H=c.height;if(p.ix<0||p.iy<0||p.ix>=W||p.iy>=H)return;
@@ -679,7 +693,7 @@ function flipClip(c,h){
 }
 function selAction(a){if(a!=='copy'&&a!=='done'&&PVBLOCK())return;
  if(tool!=='sel')setTool('sel');
- if(a==='copy'){if(FL){CLIP=FL.clip;return toast('복사했어요.')}if(!SEL)return toast('먼저 범위를 고르세요.');CLIP=copyClip(SEL);toast('복사했어요.')}
+ if(a==='copy'){if(FL){CLIP=FL.clip;return toast('복사했어요.')}if(!SEL)return toast('먼저 범위를 고르세요.');CLIP=copyClip(SEL);if(SEL.mode==='cell'){const r=SEL,cells={};let any=false;for(const l of TL){const a=[];for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++){const v=M.tiles[l.id][I(M,r.x+x,r.y+y)]||'';a.push(v);if(v)any=true}if(a.some(Boolean))cells[l.id]=a}if(any){stamp={key:'__map',x:0,y:0,w:r.w,h:r.h,cells};SF=0;stampPrev();drawPal();toast(`복사했어요. 이 ${r.w}×${r.h}칸이 고른 타일이 됐어요. 타일 도구로 찍거나 Ctrl+V로 붙이면 돼요.`,4000);return}}toast('복사했어요.')}
  else if(a==='cut'){if(!SEL)return toast('먼저 범위를 고르세요.');CLIP=copyClip(SEL);begin();clearRect(SEL);end();toast('잘라냈어요.')}
  else if(a==='paste'){if(!CLIP)return toast('복사한 게 없어요. 사진은 Ctrl+V로 붙여요.');if(FL)commitFL();if((CLIP.mode==='cell')!==isTL(AL)){setMode(CLIP.mode==='cell'?'map':'dot');setTool('sel')}const v=viewOrigin(CLIP.mode);FL={mode:CLIP.mode,x:SEL&&SEL.mode===CLIP.mode?SEL.x:v.x,y:SEL&&SEL.mode===CLIP.mode?SEL.y:v.y,clip:cloneClip(CLIP)};SEL=null;toast('끌어서 옮기고 Enter로 확정하세요.')}
  else if(a==='flip'||a==='flipv'){if(!FL&&SEL)lift();if(!FL)return toast('먼저 범위를 고르세요.');flipClip(FL.clip,a==='flip')}
@@ -912,7 +926,7 @@ function parseTscn(text,path,uidMap){
  for(const k in layers)for(const c of layers[k])ext(c.x,c.y);for(const c of walk)ext(c.x,c.y);for(const d of doors)ext(d.gx,d.gy);
  if(x0>x1){x0=0;y0=0;x1=19;y1=14}
  const m=newMapObj(name,x1-x0+1,y1-y0+1,folder,/복도/.test(name)?'복도':/길|거리|공터|운동장/.test(name)?'길':'방');m.org={x:x0,y:y0};
- for(const k in layers)for(const c of layers[k]){const key=SRC2KEY[c.s];if(!key)continue;m.tiles[k][I(m,c.x-x0,c.y-y0)]=tv(key,c.ax,c.ay,(c.alt&4096?1:0)|(c.alt&8192?2:0))}
+ for(const k in layers)for(const c of layers[k]){const key=SRC2KEY[c.s];if(!key)continue;m.tiles[k][I(m,c.x-x0,c.y-y0)]=tv(key,c.ax,c.ay,(c.alt&4096?1:0)|(c.alt&8192?2:0)|(c.alt&16384?4:0))}
  if(walk.length)for(const c of walk)m.walk[I(m,c.x-x0,c.y-y0)]=1;else for(let i=0;i<m.walk.length;i++)if(m.tiles.Floor[i]&&!m.tiles.Wall[i])m.walk[i]=1;
  m.doors=doors.map(d=>({...d,x:d.gx-x0,y:d.gy-y0}));
  redrawTiles(m);
@@ -1076,7 +1090,7 @@ async function saveFile(name,blob,msg){
 
 /* ---------- keys ---------- */
 function help(){dialog(`<h3>단축키</h3><div class="keys">
-${[['B','타일 깔기'],['P','연필 (도트)'],['E','지우개'],['G','채우기'],['I / Alt+클릭','스포이트'],['M','범위 선택'],['W','이동칸 칠하기'],['V','미리보기 (게임 화면)'],['D','문 놓기'],['오른쪽 클릭+끌기 / 스페이스+끌기','화면 옮기기'],['휠, + / -','확대 / 축소'],['0','화면 맞추기'],['Ctrl+Z / Ctrl+Shift+Z, Ctrl+Y','되돌리기 / 다시'],['Ctrl+C / X / V','복사 / 잘라내기 / 붙여넣기 (사진도 Ctrl+V)'],['F / Shift+F','좌우 / 상하 반전'],['Enter / Esc','확정 / 취소'],['Delete','선택한 곳이나 문 지우기'],['[ / ]','붓 굵기'],['Ctrl+A','맵 전체 선택'],['1 / 2 / 3','이동칸 / 문 / 격자 보이기'],['T','걸어 보기 (방향키·WASD, Esc로 끝)'],['Ctrl+S','지금 저장'],['Ctrl+E','내보내기'],['/','채팅 쓰기 (같이 편집 중)'],['?','이 창']].map(([k,v])=>`<kbd>${k}</kbd><span>${v}</span>`).join('')}
+${[['B','타일 깔기'],['P','연필 (도트)'],['E','지우개'],['G','채우기'],['I / Alt+클릭','스포이트'],['M','범위 선택'],['W','이동칸 칠하기'],['F / Shift+F','고른 타일 좌우 / 상하 반전'],['R / Shift+R','고른 타일 90도 돌리기'],['V','미리보기 (게임 화면)'],['D','문 놓기'],['오른쪽 클릭+끌기 / 스페이스+끌기','화면 옮기기'],['휠, + / -','확대 / 축소'],['0','화면 맞추기'],['Ctrl+Z / Ctrl+Shift+Z, Ctrl+Y','되돌리기 / 다시'],['Ctrl+C / X / V','복사 / 잘라내기 / 붙여넣기 (사진도 Ctrl+V)'],['F / Shift+F','좌우 / 상하 반전'],['Enter / Esc','확정 / 취소'],['Delete','선택한 곳이나 문 지우기'],['[ / ]','붓 굵기'],['Ctrl+A','맵 전체 선택'],['1 / 2 / 3','이동칸 / 문 / 격자 보이기'],['T','걸어 보기 (방향키·WASD, Esc로 끝)'],['Ctrl+S','지금 저장'],['Ctrl+E','내보내기'],['/','채팅 쓰기 (같이 편집 중)'],['?','이 창']].map(([k,v])=>`<kbd>${k}</kbd><span>${v}</span>`).join('')}
 </div><div class="row"><button data-close class="main">닫기</button></div>`)}
 $('#btnHelp').onclick=help;$('#btnName').onclick=()=>SYNC.askName();
 document.addEventListener('keydown',e=>{
@@ -1101,6 +1115,8 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();if(tool==='door'&&DSEL){begin();M.doors=M.doors.filter(d=>d.id!==DSEL);DSEL=null;end();renderOpts();draw();return}selAction('del');return}
  const map={b:'tile',p:'pen',e:'erase',g:'fill',i:'pick',m:'sel',w:'walk',d:'door',h:'hand'};
  if(map[k]&&!e.shiftKey){setTool(map[k]);return}
+ if(k==='f'&&tool==='tile'&&!FL&&!SEL){setSF(fCompose(e.shiftKey?2:1,SF));return}
+ if(k==='r'&&!m&&tool==='tile'){setSF(fCompose(e.shiftKey?6:5,SF));return}
  if(k==='f'){selAction(e.shiftKey?'flipv':'flip');return}
  if(k==='t'){startTest();return}
  if(k==='['){BS=Math.max(1,BS-1);renderOpts();draw();return}
@@ -1136,7 +1152,7 @@ function updateCur(){const cb=document.getElementById('curBox');if(!cb||!M)retur
  if(tool==='door'){g.fillStyle='#ffb000';g.fillRect(4,4,24,24);g.fillStyle='#fff';g.beginPath();g.moveTo(16,8);g.lineTo(24,22);g.lineTo(8,22);g.fill();sp.textContent='문';sp.style.whiteSpace='pre';return}
  if(tool==='sel'){g.setLineDash([4,3]);g.strokeStyle='#ff4f00';g.lineWidth=2;g.strokeRect(5,5,22,22);g.setLineDash([]);sp.textContent='범위\n'+(selMode==='cell'?'칸':'도트');sp.style.whiteSpace='pre';return}
  if(tool==='hand'){ic('✥','손');return}
- if(isTL(AL)){const s=SH[stamp.key];if(s){const w=stamp.w||1,h=stamp.h||1,m=Math.max(w,h);g.drawImage(s.img,stamp.x*CELL,stamp.y*CELL,w*CELL,h*CELL,(32-32*w/m)/2,(32-32*h/m)/2,32*w/m,32*h/m)}sp.textContent='타일\n'+(stamp.w>1||stamp.h>1?`${stamp.w}×${stamp.h}칸`:'1칸')}
+ if(isTL(AL)){const s=stampOK();if(s){const k=stampCanvas(),m=Math.max(k.width,k.height),w=k.width*32/m,h=k.height*32/m;g.drawImage(k,(32-w)/2,(32-h)/2,w,h)}sp.textContent='타일\n'+(stamp.w>1||stamp.h>1?`${stamp.w}×${stamp.h}칸`:'1칸')}
  else{g.fillStyle=COL;g.fillRect(4,4,24,24);sp.textContent=`색\n굵기 ${BS}`}sp.style.whiteSpace='pre'}
 MOB.addEventListener('change',placeTools);placeTools();
 /* 두 손가락: 확대·이동 */
