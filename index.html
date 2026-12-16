@@ -364,7 +364,7 @@ function hud(){
 /* ---------- minimap ---------- */
 let miniDirty=true;
 setInterval(()=>{if(!miniDirty||!M)return;miniDirty=false;const c=$('#mini');const W=M.w*CELL,H=M.h*CELL;const s=Math.min(336/W,200/H,1);c.width=Math.max(1,Math.round(W*s));c.height=Math.max(1,Math.round(H*s));const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.scale(s,s);for(const l of TL)g.drawImage(M.cv[l.id],0,0);g.drawImage(M.px['덧칠'],0,0);g.setTransform(1,0,0,1,0,0);g.fillStyle='rgba(39,196,107,.35)';for(let y=0;y<M.h;y++)for(let x=0;x<M.w;x++)if(M.walk[I(M,x,y)])g.fillRect(x*CELL*s,y*CELL*s,CELL*s,CELL*s);g.fillStyle='#ffb000';for(const d of M.doors)g.fillRect(d.x*CELL*s,d.y*CELL*s,CELL*s,CELL*s)},500);
-$('#mini').addEventListener('click',e=>{const r=e.target.getBoundingClientRect();const fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;ox=wrap.clientWidth/2-fx*M.w*CELL*z;oy=wrap.clientHeight/2-fy*M.h*CELL*z;draw()});
+$('#mini').addEventListener('click',e=>{if(!M)return;const r=e.target.getBoundingClientRect();const fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;ox=wrap.clientWidth/2-fx*M.w*CELL*z;oy=wrap.clientHeight/2-fy*M.h*CELL*z;draw()});
 
 /* ---------- layers panel ---------- */
 function renderLayers(){
