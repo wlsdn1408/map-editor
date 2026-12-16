@@ -477,7 +477,7 @@ function renderOpts(){
  const tn={tile:'타일 깔기',pen:'연필',erase:'지우개',fill:'채우기',pick:'스포이트',sel:'범위 선택',walk:'이동칸 칠하기',door:'문',hand:'손'}[tool];
  $('#optTitle').textContent=tn+' · '+(isTL(AL)?TL.find(l=>l.id===AL).n+' 레이어':AL+' 레이어');
  
- if(tool==='pen'&&DBR)h+=`<div class="row" style="align-items:center"><span class="hint">복사한 도트(${DBR.width}×${DBR.height})로 찍는 중이에요.</span><button id="dbrOff">색으로 돌아가기</button></div>`;
+ if(tool==='pen'&&DBR)h+=`<div class="row" style="align-items:center"><canvas id="dbrPv" width="64" height="64" style="width:64px;height:64px;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;background:repeating-conic-gradient(#8884 0 25%,#0000 0 50%) 0 0/8px 8px"></canvas><span class="hint">복사한 도트 ${DBR.width}×${DBR.height}${DF?' · '+({1:'좌우 반전',2:'상하 반전',3:'180°',5:'90°',6:'270°',4:'90°+좌우 반전',7:'90°+상하 반전'})[DF]:''}</span></div><div class="row" style="gap:4px"><button id="dfH">↔ 좌우</button><button id="dfV">↕ 상하</button><button id="dfR">⟳ 90°</button><button id="df0">원래</button><button id="dbrOff">색으로 돌아가기</button></div>`;
  if(['pen','erase','fill'].includes(tool)&&!isTL(AL)||tool==='pen'){
   h+=`<div class="row"><input type="color" id="colIn" value="${COL}" aria-label="색"><span>굵기</span><input type="number" id="bsIn" min="1" max="32" value="${BS}"><span class="hint">[ ] 키로 조절</span></div><div id="colors">${RECENT.map(c=>`<i style="background:${c}" data-c="${c}" title="${c}"></i>`).join('')}</div><div class="hint" style="margin-top:6px">도트는 덧칠이나 상황 레이어에 그려져요.</div>`;
  }
@@ -502,7 +502,7 @@ function renderOpts(){
  o.innerHTML=h;$('#optBox').hidden=!h.trim();
  const q=s=>o.querySelector(s);
  
- q('#colIn')&&(q('#colIn').oninput=e=>{COL=e.target.value;if(DBR)setDBR(null)});q('#dbrOff')&&(q('#dbrOff').onclick=()=>setDBR(null));
+ q('#colIn')&&(q('#colIn').oninput=e=>{COL=e.target.value;if(DBR)setDBR(null)});q('#dbrOff')&&(q('#dbrOff').onclick=()=>setDBR(null));if(q('#dfH')){q('#dfH').onclick=()=>setDF(fCompose(1,DF));q('#dfV').onclick=()=>setDF(fCompose(2,DF));q('#dfR').onclick=()=>setDF(fCompose(5,DF));q('#df0').onclick=()=>setDF(0);const c=q('#dbrPv'),g=c.getContext('2d'),m=Math.max(DBR.width,DBR.height),w=DBR.width*64/m,h=DBR.height*64/m;g.imageSmoothingEnabled=false;g.drawImage(DBR,(64-w)/2,(64-h)/2,w,h)}
  q('#bsIn')&&(q('#bsIn').oninput=e=>BS=Math.max(1,Math.min(32,+e.target.value||1)));
  o.querySelectorAll('[data-c]').forEach(i=>i.onclick=()=>{COL=i.dataset.c;q('#colIn').value=COL;if(DBR)setDBR(null)});
  q('#sm1')&&(q('#sm1').onclick=()=>setSelMode('cell'));q('#sm2')&&(q('#sm2').onclick=()=>setSelMode('dot'));
@@ -563,7 +563,9 @@ function curPxLayer(){return isTL(AL)?'덧칠':AL}
 function line(x0,y0,x1,y1,fn){const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy;for(let i=0;i<5000;i++){fn(x0,y0);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}}
 let DBR=null;// 맵에서 복사한 도트 붓
 function dbrStamp(x,y){const L=curPxLayer(),c=M.px[L];x-=Math.floor(DBR.width/2);y-=Math.floor(DBR.height/2);touch(L,x,y,x+DBR.width,y+DBR.height);c.getContext('2d').drawImage(DBR,x,y)}
-function setDBR(c){DBR=c;renderOpts();draw()}
+let DBR0=null,DF=0;
+function setDBR(c){DBR0=c;DF=0;DBR=c;renderOpts();draw()}
+function setDF(f){if(!DBR0)return;DF=f;const w=DBR0.width,h=DBR0.height,T=f&4;const k=mk(T?h:w,T?w:h),g=k.getContext('2d');g.translate(f&1?k.width:0,f&2?k.height:0);g.scale(f&1?-1:1,f&2?-1:1);if(T)g.transform(0,1,1,0,0,0);g.drawImage(DBR0,0,0);DBR=k;renderOpts();draw()}
 function dab(x,y,erase){const L=curPxLayer(),c=M.px[L],o=Math.floor(BS/2);touch(L,x-o,y-o,x-o+BS,y-o+BS);const g=c.getContext('2d');if(erase)g.clearRect(x-o,y-o,BS,BS);else{g.fillStyle=COL;g.fillRect(x-o,y-o,BS,BS)}}
 function placeStamp(ax,ay){if(!stampOK())return toast('시트 그림이 없어요.');const [W,H]=stampDims();for(const lid of stampLayers())for(let j=0;j<H;j++)for(let i=0;i<W;i++){const v=stampAt(i,j,lid);if(v||!stamp.cells)setTile(M,lid,ax+i,ay+j,v)}}
 function doorAt(m,x,y){return m.doors.find(d=>d.x===x&&d.y===y)}
@@ -625,7 +627,7 @@ function pick(p){
  if(!inMap(M,p.cx,p.cy))return;
  if(isTL(AL)||tool==='tile'){const order=[AL,...[...TL].reverse().map(l=>l.id).filter(x=>x!==AL)];for(const lid of order){const v=M.tiles[lid][I(M,p.cx,p.cy)];if(v&&VIS[lid]){const t=parseT(v);stamp={key:t.k,x:t.x,y:t.y,w:1,h:1};AL=lid;curSheet=t.k;$('#sheetSel').value=t.k;drawPal();renderLayers();setTool('tile');toast('그 칸의 타일을 골랐어요.');return}}return toast('그 칸에는 타일이 없어요.')}
  const c=mk(1,1),g=c.getContext('2d');g.translate(-p.ix,-p.iy);for(const l of TL)if(VIS[l.id])g.drawImage(M.cv[l.id],0,0);for(const n of pxLayers(M))if(VIS[n])g.drawImage(M.px[n],0,0);
- DBR=null;const d=g.getImageData(0,0,1,1).data;if(!d[3])return toast('투명한 곳이에요.');COL='#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join('');if(!RECENT.includes(COL)){RECENT.unshift(COL);RECENT.length=10}setTool('pen');
+ DBR=null;DBR0=null;const d=g.getImageData(0,0,1,1).data;if(!d[3])return toast('투명한 곳이에요.');COL='#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join('');if(!RECENT.includes(COL)){RECENT.unshift(COL);RECENT.length=10}setTool('pen');
 }
 function fill(p,right){
  if(isTL(AL)){
@@ -698,7 +700,7 @@ function flipClip(c,h){
 }
 function selAction(a){if(a!=='copy'&&a!=='done'&&PVBLOCK())return;
  if(tool!=='sel')setTool('sel');
- if(a==='copy'){if(FL){CLIP=FL.clip;return toast('복사했어요.')}if(!SEL)return toast('먼저 범위를 고르세요.');CLIP=copyClip(SEL);if(SEL.mode==='cell'){const r=SEL,cells={};let any=false;for(const l of TL){const a=[];for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++){const v=M.tiles[l.id][I(M,r.x+x,r.y+y)]||'';a.push(v);if(v)any=true}if(a.some(Boolean))cells[l.id]=a}if(any){stamp={key:'__map',x:0,y:0,w:r.w,h:r.h,cells};SF=0;stampPrev();drawPal();toast(`복사했어요. 이 ${r.w}×${r.h}칸이 고른 타일이 됐어요. 타일 도구로 찍거나 Ctrl+V로 붙이면 돼요.`,4000);return}}if(SEL.mode==='dot'&&CLIP&&CLIP.cv){const k=mk(CLIP.w,CLIP.h);k.getContext('2d').drawImage(CLIP.cv,0,0);DBR=k;setTool('pen');renderOpts();draw();toast(`복사했어요. 이 ${CLIP.w}×${CLIP.h} 도트가 연필로 찍혀요. 색을 고르면 다시 색으로 칠해요.`,4000);return}toast('복사했어요.')}
+ if(a==='copy'){if(FL){CLIP=FL.clip;return toast('복사했어요.')}if(!SEL)return toast('먼저 범위를 고르세요.');CLIP=copyClip(SEL);if(SEL.mode==='cell'){const r=SEL,cells={};let any=false;for(const l of TL){const a=[];for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++){const v=M.tiles[l.id][I(M,r.x+x,r.y+y)]||'';a.push(v);if(v)any=true}if(a.some(Boolean))cells[l.id]=a}if(any){stamp={key:'__map',x:0,y:0,w:r.w,h:r.h,cells};SF=0;stampPrev();drawPal();toast(`복사했어요. 이 ${r.w}×${r.h}칸이 고른 타일이 됐어요. 타일 도구로 찍거나 Ctrl+V로 붙이면 돼요.`,4000);return}}if(SEL.mode==='dot'&&CLIP&&CLIP.cv){const k=mk(CLIP.w,CLIP.h);k.getContext('2d').drawImage(CLIP.cv,0,0);setDBR(k);setTool('pen');renderOpts();draw();toast(`복사했어요. 이 ${CLIP.w}×${CLIP.h} 도트가 연필로 찍혀요. 색을 고르면 다시 색으로 칠해요.`,4000);return}toast('복사했어요.')}
  else if(a==='cut'){if(!SEL)return toast('먼저 범위를 고르세요.');CLIP=copyClip(SEL);begin();clearRect(SEL);end();toast('잘라냈어요.')}
  else if(a==='paste'){if(!CLIP)return toast('복사한 게 없어요. 사진은 Ctrl+V로 붙여요.');if(FL)commitFL();if((CLIP.mode==='cell')!==isTL(AL)){setMode(CLIP.mode==='cell'?'map':'dot');setTool('sel')}const v=viewOrigin(CLIP.mode);FL={mode:CLIP.mode,x:SEL&&SEL.mode===CLIP.mode?SEL.x:v.x,y:SEL&&SEL.mode===CLIP.mode?SEL.y:v.y,clip:cloneClip(CLIP)};SEL=null;toast('끌어서 옮기고 Enter로 확정하세요.')}
  else if(a==='flip'||a==='flipv'){if(!FL&&SEL)lift();if(!FL)return toast('먼저 범위를 고르세요.');flipClip(FL.clip,a==='flip')}
@@ -1120,6 +1122,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();if(tool==='door'&&DSEL){begin();M.doors=M.doors.filter(d=>d.id!==DSEL);DSEL=null;end();renderOpts();draw();return}selAction('del');return}
  const map={b:'tile',p:'pen',e:'erase',g:'fill',i:'pick',m:'sel',w:'walk',d:'door',h:'hand'};
  if(map[k]&&!e.shiftKey){setTool(map[k]);return}
+ if(tool==='pen'&&DBR&&!m&&(k==='f'||k==='r')){setDF(fCompose(k==='f'?(e.shiftKey?2:1):(e.shiftKey?6:5),DF));return}
  if(k==='f'&&tool==='tile'&&!FL&&!SEL){setSF(fCompose(e.shiftKey?2:1,SF));return}
  if(k==='r'&&!m&&tool==='tile'){setSF(fCompose(e.shiftKey?6:5,SF));return}
  if(k==='f'){selAction(e.shiftKey?'flipv':'flip');return}
