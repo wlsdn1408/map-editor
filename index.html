@@ -477,7 +477,7 @@ function renderOpts(){
  const tn={tile:'타일 깔기',pen:'연필',erase:'지우개',fill:'채우기',pick:'스포이트',sel:'범위 선택',walk:'이동칸 칠하기',door:'문',hand:'손'}[tool];
  $('#optTitle').textContent=tn+' · '+(isTL(AL)?TL.find(l=>l.id===AL).n+' 레이어':AL+' 레이어');
  
- if(tool==='pen'&&DBR)h+=`<div class="row" style="align-items:center"><canvas id="dbrPv" width="64" height="64" style="width:64px;height:64px;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;background:repeating-conic-gradient(#8884 0 25%,#0000 0 50%) 0 0/8px 8px"></canvas><span class="hint">복사한 도트 ${DBR.width}×${DBR.height}${DF?' · '+({1:'좌우 반전',2:'상하 반전',3:'180°',5:'90°',6:'270°',4:'90°+좌우 반전',7:'90°+상하 반전'})[DF]:''}</span></div><div class="row" style="gap:4px"><button id="dfH">↔ 좌우</button><button id="dfV">↕ 상하</button><button id="dfR">⟳ 90°</button><button id="df0">원래</button><button id="dbrOff">색으로 돌아가기</button></div>`;
+ if(tool==='pen'||tool==='sel'&&!isTL(AL))h+=`<div style="border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px"><div class="row" style="margin-top:0;align-items:center;flex-wrap:nowrap"><canvas id="dbrPv" width="64" height="64" style="width:64px;height:64px;flex:0 0 auto;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;background:repeating-conic-gradient(#8884 0 25%,#0000 0 50%) 0 0/8px 8px"></canvas><span><b style="font-size:13px">지금 고른 도트</b><br><span class="hint">${DBR?`복사한 범위 ${DBR.width}×${DBR.height}${DF?' · '+({1:'좌우 반전',2:'상하 반전',3:'180°',5:'90°',6:'270°',4:'90°+좌우 반전',7:'90°+상하 반전'})[DF]:''}`:`색 ${COL} · ${BS}×${BS}`}</span></span></div><div class="row" style="gap:4px"><button id="dfH"${DBR?'':' disabled'}>↔ 좌우</button><button id="dfV"${DBR?'':' disabled'}>↕ 상하</button><button id="dfR"${DBR?'':' disabled'}>⟳ 90°</button><button id="df0"${DBR?'':' disabled'}>원래</button>${DBR?'<button id="dbrOff">색으로 돌아가기</button>':''}</div><div class="hint" style="margin-top:4px">연필에서 색·굵기를 고르면 그 색 네모가, 범위에서 복사하면 그 도트가 골라져요.</div></div>`;
  if(['pen','erase','fill'].includes(tool)&&!isTL(AL)||tool==='pen'){
   h+=`<div class="row"><input type="color" id="colIn" value="${COL}" aria-label="색"><span>굵기</span><input type="number" id="bsIn" min="1" max="32" value="${BS}"><span class="hint">[ ] 키로 조절</span></div><div id="colors">${RECENT.map(c=>`<i style="background:${c}" data-c="${c}" title="${c}"></i>`).join('')}</div><div class="hint" style="margin-top:6px">도트는 덧칠이나 상황 레이어에 그려져요.</div>`;
  }
@@ -502,9 +502,9 @@ function renderOpts(){
  o.innerHTML=h;$('#optBox').hidden=!h.trim();
  const q=s=>o.querySelector(s);
  
- q('#colIn')&&(q('#colIn').oninput=e=>{COL=e.target.value;if(DBR)setDBR(null)});q('#dbrOff')&&(q('#dbrOff').onclick=()=>setDBR(null));if(q('#dfH')){q('#dfH').onclick=()=>setDF(fCompose(1,DF));q('#dfV').onclick=()=>setDF(fCompose(2,DF));q('#dfR').onclick=()=>setDF(fCompose(5,DF));q('#df0').onclick=()=>setDF(0);const c=q('#dbrPv'),g=c.getContext('2d'),m=Math.max(DBR.width,DBR.height),w=DBR.width*64/m,h=DBR.height*64/m;g.imageSmoothingEnabled=false;g.drawImage(DBR,(64-w)/2,(64-h)/2,w,h)}
- q('#bsIn')&&(q('#bsIn').oninput=e=>BS=Math.max(1,Math.min(32,+e.target.value||1)));
- o.querySelectorAll('[data-c]').forEach(i=>i.onclick=()=>{COL=i.dataset.c;q('#colIn').value=COL;if(DBR)setDBR(null)});
+ q('#colIn')&&(q('#colIn').oninput=e=>{COL=e.target.value;if(DBR)setDBR(null);else dbrPvDraw()});q('#dbrOff')&&(q('#dbrOff').onclick=()=>setDBR(null));if(q('#dfH')){q('#dfH').onclick=()=>setDF(fCompose(1,DF));q('#dfV').onclick=()=>setDF(fCompose(2,DF));q('#dfR').onclick=()=>setDF(fCompose(5,DF));q('#df0').onclick=()=>setDF(0)}dbrPvDraw();
+ q('#bsIn')&&(q('#bsIn').oninput=e=>{BS=Math.max(1,Math.min(32,+e.target.value||1));if(DBR)setDBR(null);else dbrPvDraw()});
+ o.querySelectorAll('[data-c]').forEach(i=>i.onclick=()=>{COL=i.dataset.c;q('#colIn').value=COL;if(DBR)setDBR(null);else dbrPvDraw()});
  q('#sm1')&&(q('#sm1').onclick=()=>setSelMode('cell'));q('#sm2')&&(q('#sm2').onclick=()=>setSelMode('dot'));
  o.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>selAction(b.dataset.a));
  q('#imgB')&&(q('#imgB').onclick=()=>q('#imgIn').click());q('#imgIn')&&(q('#imgIn').onchange=e=>{const f=e.target.files[0];if(f)pasteImage(f)});
@@ -564,6 +564,7 @@ function line(x0,y0,x1,y1,fn){const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0
 let DBR=null;// 맵에서 복사한 도트 붓
 function dbrStamp(x,y){const L=curPxLayer(),c=M.px[L];x-=Math.floor(DBR.width/2);y-=Math.floor(DBR.height/2);touch(L,x,y,x+DBR.width,y+DBR.height);c.getContext('2d').drawImage(DBR,x,y)}
 let DBR0=null,DF=0;
+function dbrPvDraw(){const c=document.getElementById('dbrPv');if(!c)return;const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.clearRect(0,0,64,64);if(DBR){const m=Math.max(DBR.width,DBR.height),w=DBR.width*64/m,h=DBR.height*64/m;g.drawImage(DBR,(64-w)/2,(64-h)/2,w,h)}else{const sz=Math.max(6,Math.min(56,BS*6));g.fillStyle=COL;g.fillRect((64-sz)/2,(64-sz)/2,sz,sz);const t=c.parentElement.querySelector('.hint');if(t)t.textContent=`색 ${COL} · ${BS}×${BS}`}}
 function setDBR(c){DBR0=c;DF=0;DBR=c;renderOpts();draw()}
 function setDF(f){if(!DBR0)return;DF=f;const w=DBR0.width,h=DBR0.height,T=f&4;const k=mk(T?h:w,T?w:h),g=k.getContext('2d');g.translate(f&1?k.width:0,f&2?k.height:0);g.scale(f&1?-1:1,f&2?-1:1);if(T)g.transform(0,1,1,0,0,0);g.drawImage(DBR0,0,0);DBR=k;renderOpts();draw()}
 function dab(x,y,erase){const L=curPxLayer(),c=M.px[L],o=Math.floor(BS/2);touch(L,x-o,y-o,x-o+BS,y-o+BS);const g=c.getContext('2d');if(erase)g.clearRect(x-o,y-o,BS,BS);else{g.fillStyle=COL;g.fillRect(x-o,y-o,BS,BS)}}
