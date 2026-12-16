@@ -59,7 +59,7 @@ aside .tog{background:none;border:0;padding:0;min-height:24px;font-weight:700;fo
 #modeSw{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:4px}#tools #modeSw button{min-height:34px;flex-direction:row;font-size:13px;font-weight:700}
 .mapBtns{display:grid;grid-template-columns:1fr 1fr;gap:3px}#tools .mapBtns button{min-height:28px;flex-direction:row;font-size:11px;padding:0 2px}
 #tools [hidden]{display:none}
-#sheetSec[hidden]{display:none}
+#sheetSec[hidden],#optBox[hidden]{display:none}
 .list{display:flex;flex-direction:column;gap:2px;max-height:220px;overflow:auto}
 .list button{text-align:left;min-height:32px;display:flex;gap:6px;align-items:center}
 .list button small{opacity:.6;margin-left:auto}
@@ -449,7 +449,7 @@ function renderOpts(){
  const o=$('#opts');let h='';
  const tn={tile:'타일 깔기',pen:'연필',erase:'지우개',fill:'채우기',pick:'스포이트',sel:'범위 선택',walk:'이동칸 칠하기',door:'문',hand:'손'}[tool];
  $('#optTitle').textContent=tn+' · '+(isTL(AL)?TL.find(l=>l.id===AL).n+' 레이어':AL+' 레이어');
- if(tool==='tile')h+=`<div class="hint">오른쪽 클릭으로 그 레이어의 타일을 지워요. 시트에서 여러 칸을 끌어 고르면 도장처럼 찍혀요.</div>`;
+ 
  if(['pen','erase','fill'].includes(tool)&&!isTL(AL)||tool==='pen'){
   h+=`<div class="row"><input type="color" id="colIn" value="${COL}" aria-label="색"><span>굵기</span><input type="number" id="bsIn" min="1" max="32" value="${BS}"><span class="hint">[ ] 키로 조절</span></div><div id="colors">${RECENT.map(c=>`<i style="background:${c}" data-c="${c}" title="${c}"></i>`).join('')}</div><div class="hint" style="margin-top:6px">도트는 덧칠이나 상황 레이어에 그려져요. 오른쪽 클릭은 지우기.</div>`;
  }
@@ -471,7 +471,7 @@ function renderOpts(){
   }
  }
  if(tool==='hand'||tool==='pick')h+=`<div class="hint">${tool==='hand'?'끌어서 화면을 옮겨요. 휠로 확대·축소.':'타일 레이어에서는 그 칸의 타일을, 도트 레이어에서는 색을 가져와요.'}</div>`;
- o.innerHTML=h;
+ o.innerHTML=h;$('#optBox').hidden=!h.trim();
  const q=s=>o.querySelector(s);
  
  q('#colIn')&&(q('#colIn').oninput=e=>COL=e.target.value);
