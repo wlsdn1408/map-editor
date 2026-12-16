@@ -100,6 +100,7 @@ aside{right:0;transform:translateX(105%)}aside.open{transform:none}
 }
 #scrim[hidden]{display:none}
 #joy{display:none}
+#miniBox{display:none!important}
 @media(max-width:900px){
 body.testing #mbar,body.testing #miniBox{display:none}
 body.testing #chat{left:8px;right:8px;width:auto;bottom:8px}
@@ -146,6 +147,7 @@ body.testing #joy{display:block;position:absolute;left:50%;transform:translateX(
 <button id="selMode" hidden>칸 단위</button></div>
 
 <div class="tgl">화면·되돌리기</div><div class="tg">
+<button id="prevB" title="게임에서 보이는 모습 미리보기 (V)"><b>👁</b>미리보기</button>
 <button id="fitB" title="화면 맞추기 (0)"><b>⤢</b>맞추기</button>
 <button id="undoB" title="되돌리기 (Ctrl+Z)"><b>↶</b>되돌리기</button>
 <button id="redoB" title="다시 하기 (Ctrl+Shift+Z)"><b>↷</b>다시</button></div>
@@ -360,6 +362,7 @@ function render(){
  ctx.setTransform(dpr*z,0,0,dpr*z,dpr*ox,dpr*oy);ctx.imageSmoothingEnabled=false;
  const W=M.w*CELL,H=M.h*CELL;
  ctx.fillStyle=ctx.createPattern(checker,'repeat');ctx.fillRect(0,0,W,H);
+ if(PREV){ctx.fillStyle='#000';ctx.fillRect(0,0,M.w*CELL,M.h*CELL)}
  for(const l of TL)if(VIS[l.id])ctx.drawImage(M.cv[l.id],0,0);
  for(const n of pxLayers(M))if(VIS[n])ctx.drawImage(M.px[n],0,0);
  // floating
@@ -407,7 +410,7 @@ function hud(){
 
 /* ---------- minimap ---------- */
 let miniDirty=true;
-setInterval(()=>{if(!miniDirty||!M)return;miniDirty=false;const c=$('#mini');const W=M.w*CELL,H=M.h*CELL;const full=$('#miniBox').classList.contains('full');const mw=full?wrap.clientWidth-30:240,mh=full?wrap.clientHeight-60:160;const s=full?Math.min(mw/W,mh/H):Math.min(mw/W,mh/H,1);c.width=Math.max(1,Math.round(W*s));c.height=Math.max(1,Math.round(H*s));const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.scale(s,s);for(const l of TL)g.drawImage(M.cv[l.id],0,0);g.drawImage(M.px['덧칠'],0,0);g.setTransform(1,0,0,1,0,0);g.fillStyle='rgba(39,196,107,.35)';for(let y=0;y<M.h;y++)for(let x=0;x<M.w;x++)if(M.walk[I(M,x,y)])g.fillRect(x*CELL*s,y*CELL*s,CELL*s,CELL*s);g.fillStyle='#ffb000';for(const d of M.doors)g.fillRect(d.x*CELL*s,d.y*CELL*s,CELL*s,CELL*s)},500);
+setInterval(()=>{if(1||!miniDirty||!M)return;miniDirty=false;const c=$('#mini');const W=M.w*CELL,H=M.h*CELL;const full=$('#miniBox').classList.contains('full');const mw=full?wrap.clientWidth-30:240,mh=full?wrap.clientHeight-60:160;const s=full?Math.min(mw/W,mh/H):Math.min(mw/W,mh/H,1);c.width=Math.max(1,Math.round(W*s));c.height=Math.max(1,Math.round(H*s));const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.scale(s,s);for(const l of TL)g.drawImage(M.cv[l.id],0,0);g.drawImage(M.px['덧칠'],0,0);g.setTransform(1,0,0,1,0,0);g.fillStyle='rgba(39,196,107,.35)';for(let y=0;y<M.h;y++)for(let x=0;x<M.w;x++)if(M.walk[I(M,x,y)])g.fillRect(x*CELL*s,y*CELL*s,CELL*s,CELL*s);g.fillStyle='#ffb000';for(const d of M.doors)g.fillRect(d.x*CELL*s,d.y*CELL*s,CELL*s,CELL*s)},500);
 $('#mini').addEventListener('click',e=>{if(!M)return;const r=e.target.getBoundingClientRect();const fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;ox=wrap.clientWidth/2-fx*M.w*CELL*z;oy=wrap.clientHeight/2-fy*M.h*CELL*z;if($('#miniBox').classList.contains('full'))miniFull(false);draw()});
 function miniFull(v){$('#miniBox').classList.toggle('full',v);if(v)$('#miniBox').classList.remove('min');$('#miniPin').textContent=v?'📌 작게':'📌 크게';$('#miniMin').textContent='접기';miniDirty=true}
 $('#miniPin').onclick=()=>miniFull(!$('#miniBox').classList.contains('full'));
@@ -756,6 +759,10 @@ function stopTest(){TEST=null;JOY=-1;document.body.classList.remove('testing');s
 function follow(){if(!TEST)return;let h=wrap.clientHeight;if(MOB.matches){const j=document.getElementById('joy');h=Math.max(120,h-(parseFloat(j.style.bottom)||0)-150)}ox=wrap.clientWidth/2-(TEST.fx*CELL+16)*z;oy=h/2-(TEST.fy*CELL+16)*z}
 function walkable(m,x,y){return inMap(m,x,y)&&m.walk[I(m,x,y)]===1}
 const ROW=[1,0,3,2];// face index(위,아래,왼,오) -> sprite row(0 down,1 up,2 right,3 left)
+let PREV=null;
+function setPreview(v){if(!!PREV===v)return;if(v){PREV={...VIS};for(const k of ['walk','door','grid'])VIS[k]=false;for(const l of TL)VIS[l.id]=true;VIS['덧칠']=true;if(M)for(const s of M.sit)VIS[s.name]=false;SEL=null;toast('미리보기: 게임에서 보이는 모습이에요. 다시 누르면 돌아가요.')}else{Object.assign(VIS,PREV);PREV=null}
+ $('#prevB').classList.toggle('on',v);renderLayers();draw()}
+$('#prevB').onclick=()=>setPreview(!PREV);
 let JOY=-1;
 {const j=document.getElementById('joy'),k=j.querySelector('i');let id=null;
  const mv=e=>{const r=j.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const d=Math.hypot(dx,dy),mx=r.width/2-28;if(d>mx){dx*=mx/d;dy*=mx/d}k.style.transform=`translate(${dx}px,${dy}px)`;
@@ -1068,7 +1075,7 @@ async function saveFile(name,blob,msg){
 
 /* ---------- keys ---------- */
 function help(){dialog(`<h3>단축키</h3><div class="keys">
-${[['B','타일 깔기'],['P','연필 (도트)'],['E','지우개'],['G','채우기'],['I / Alt+클릭','스포이트'],['M','범위 선택'],['W','이동칸 칠하기'],['D','문 놓기'],['오른쪽 클릭+끌기 / 스페이스+끌기','화면 옮기기'],['휠, + / -','확대 / 축소'],['0','화면 맞추기'],['Ctrl+Z / Ctrl+Shift+Z, Ctrl+Y','되돌리기 / 다시'],['Ctrl+C / X / V','복사 / 잘라내기 / 붙여넣기 (사진도 Ctrl+V)'],['F / Shift+F','좌우 / 상하 반전'],['Enter / Esc','확정 / 취소'],['Delete','선택한 곳이나 문 지우기'],['[ / ]','붓 굵기'],['Ctrl+A','맵 전체 선택'],['1 / 2 / 3','이동칸 / 문 / 격자 보이기'],['T','걸어 보기 (방향키·WASD, Esc로 끝)'],['Ctrl+S','지금 저장'],['Ctrl+E','내보내기'],['/','채팅 쓰기 (같이 편집 중)'],['?','이 창']].map(([k,v])=>`<kbd>${k}</kbd><span>${v}</span>`).join('')}
+${[['B','타일 깔기'],['P','연필 (도트)'],['E','지우개'],['G','채우기'],['I / Alt+클릭','스포이트'],['M','범위 선택'],['W','이동칸 칠하기'],['V','미리보기 (게임 화면)'],['D','문 놓기'],['오른쪽 클릭+끌기 / 스페이스+끌기','화면 옮기기'],['휠, + / -','확대 / 축소'],['0','화면 맞추기'],['Ctrl+Z / Ctrl+Shift+Z, Ctrl+Y','되돌리기 / 다시'],['Ctrl+C / X / V','복사 / 잘라내기 / 붙여넣기 (사진도 Ctrl+V)'],['F / Shift+F','좌우 / 상하 반전'],['Enter / Esc','확정 / 취소'],['Delete','선택한 곳이나 문 지우기'],['[ / ]','붓 굵기'],['Ctrl+A','맵 전체 선택'],['1 / 2 / 3','이동칸 / 문 / 격자 보이기'],['T','걸어 보기 (방향키·WASD, Esc로 끝)'],['Ctrl+S','지금 저장'],['Ctrl+E','내보내기'],['/','채팅 쓰기 (같이 편집 중)'],['?','이 창']].map(([k,v])=>`<kbd>${k}</kbd><span>${v}</span>`).join('')}
 </div><div class="row"><button data-close class="main">닫기</button></div>`)}
 $('#btnHelp').onclick=help;$('#btnName').onclick=()=>SYNC.askName();
 document.addEventListener('keydown',e=>{
@@ -1097,6 +1104,7 @@ document.addEventListener('keydown',e=>{
  if(k==='['){BS=Math.max(1,BS-1);renderOpts();draw();return}
  if(k===']'){BS=Math.min(32,BS+1);renderOpts();draw();return}
  if(k==='+'||k==='='){zoomBy(1.25);return}if(k==='-'){zoomBy(.8);return}if(k==='0'){fit();return}
+ if(k==='v'&&!m){setPreview(!PREV);return}
  if(k==='1'||k==='2'||k==='3'){const v=['walk','door','grid'][+k-1];VIS[v]=!VIS[v];renderLayers();draw();return}
  if(e.key==='?'){help();return}
 });
