@@ -21,10 +21,13 @@ button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 button.main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
 button:disabled{opacity:.45;cursor:default}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-select,input[type=text],input[type=number]{min-height:36px;padding:4px 8px;border:1px solid var(--line);background:var(--soft);border-radius:6px}
+select,input[type=text],input[type=number],input[type=password]{min-height:36px;padding:4px 8px;border:1px solid var(--line);background:var(--soft);border-radius:6px}
 input[type=number]{width:72px}
-#body{flex:1;display:grid;grid-template-columns:68px minmax(0,1fr) 360px;min-height:0}
-#tools{display:flex;flex-direction:column;gap:4px;padding:6px;border-right:1px solid var(--line);background:var(--panel);overflow:auto}
+#body{flex:1;display:grid;grid-template-columns:240px minmax(0,1fr) 360px;min-height:0}
+#tools{display:flex;flex-direction:column;gap:4px;padding:6px;border-right:1px solid var(--line);background:var(--panel);overflow:hidden;min-height:0}
+.tg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.tgl{font-size:11px;opacity:.6;margin:4px 2px 0;font-weight:700}
+#tmaps{flex:1;min-height:60px;overflow:auto;display:flex;flex-direction:column;gap:2px;margin-bottom:4px}#tmaps .fd{font-size:11px;opacity:.55;margin:6px 2px 1px}#tools #tmaps button{min-height:28px;align-items:center;font-size:12px;text-align:left;justify-content:flex-start;padding:2px 8px;flex-direction:row}
+#tmaps button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 #tools button{padding:0 2px;min-height:44px;font-size:11px;letter-spacing:-.02em;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #tools button b{font-size:15px}
 #tools hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
@@ -65,12 +68,12 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 .keys kbd{font:12px Geist,monospace;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 6px;white-space:nowrap}
 #fileList{max-height:50vh;overflow:auto;font-size:14px;border:1px solid var(--line);border-radius:6px;padding:6px}
 #fileList label{justify-content:flex-start;margin:2px 0}
-@media(max-width:900px){#body{grid-template-columns:52px minmax(0,1fr)}aside{position:fixed;right:0;top:52px;bottom:0;width:min(360px,90vw);z-index:5;transform:translateX(100%);transition:transform .2s}aside.open{transform:none}#sideBtn{display:inline-block}}
+@media(max-width:900px){#body{grid-template-columns:52px minmax(0,1fr)}.tg{grid-template-columns:1fr}#tmaps,.tgl.mp{display:none}aside{position:fixed;right:0;top:52px;bottom:0;width:min(360px,90vw);z-index:5;transform:translateX(100%);transition:transform .2s}aside.open{transform:none}#sideBtn{display:inline-block}}
 #sideBtn{display:none}
 #chat{position:absolute;right:8px;bottom:8px;width:min(320px,calc(100% - 16px));background:var(--panel);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;max-height:45%;font-size:14px;box-shadow:0 4px 16px #0004}
 #chat[hidden]{display:none}
 #chatHead{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-bottom:1px solid var(--line);font-weight:700;font-size:13px}
-#chatHead button{min-height:28px;font-size:12px;margin-left:auto}
+#chatHead button{min-height:28px;font-size:12px}#chatHead select{min-height:28px;padding:0 4px;font-size:12px;max-width:130px}#chatMin{margin-left:auto}
 #chatLog{overflow:auto;padding:6px 10px;flex:1;min-height:60px}
 #chatLog p{margin:2px 0;overflow-wrap:anywhere}#chatLog b{margin-right:4px}#chatLog small{opacity:.55;margin-left:4px;font-size:11px;cursor:pointer}
 #chatForm{display:flex;gap:4px;padding:6px;border-top:1px solid var(--line)}#chatForm input{flex:1;min-height:34px}
@@ -91,23 +94,26 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 </header>
 <div id="body">
 <nav id="tools" aria-label="도구">
+<div class="tgl mp">맵 (눌러서 열기)</div><div id="tmaps"></div>
+<div class="tgl">그리기</div><div class="tg">
 <button data-t="tile" title="타일 깔기 (B)"><b>▦</b>타일</button>
 <button data-t="pen" title="연필 (P)"><b>✎</b>연필</button>
 <button data-t="erase" title="지우개 (E)"><b>⌫</b>지우개</button>
 <button data-t="fill" title="채우기 (G)"><b>◧</b>채우기</button>
-<button data-t="pick" title="스포이트 (I, Alt+클릭)"><b>◉</b>스포이트</button>
+<button data-t="pick" title="스포이트 (I, Alt+클릭)"><b>◉</b>스포이트</button></div>
+<div class="tgl">범위</div><div class="tg">
 <button data-t="sel" title="범위 선택 (M)"><b>⬚</b>선택</button>
-<button id="selMode" title="범위 단위 바꾸기 (Q)">칸 단위</button>
-<hr>
+<button id="selMode" title="범위 단위 바꾸기 (Q)">칸 단위</button></div>
+<div class="tgl">길·문</div><div class="tg">
 <button data-t="walk" title="이동칸 칠하기 (W)"><b>▩</b>이동칸</button>
-<button data-t="door" title="문 놓기 (D)"><b>⇥</b>문</button>
+<button data-t="door" title="문 놓기 (D)"><b>⇥</b>문</button></div>
+<div class="tgl">화면·되돌리기</div><div class="tg">
 <button data-t="hand" title="화면 옮기기 (H, 스페이스 누른 채 끌기)"><b>✥</b>손</button>
-<hr>
-<button id="undoB" title="되돌리기 (Ctrl+Z)"><b>↶</b>되돌리기</button>
-<button id="redoB" title="다시 하기 (Ctrl+Shift+Z)"><b>↷</b>다시</button>
 <button id="fitB" title="화면 맞추기 (0)"><b>⤢</b>맞추기</button>
+<button id="undoB" title="되돌리기 (Ctrl+Z)"><b>↶</b>되돌리기</button>
+<button id="redoB" title="다시 하기 (Ctrl+Shift+Z)"><b>↷</b>다시</button></div>
 </nav>
-<div id="wrap"><canvas id="cv" aria-label="맵 편집 화면"></canvas><div id="hud"></div><div id="toast" hidden></div><div id="fade"></div><div id="chat" hidden><div id="chatHead">채팅 <span id="chatBadge" hidden></span><button id="chatMin">접기</button></div><div id="chatLog" aria-live="polite"></div><form id="chatForm"><input id="chatIn" maxlength="300" placeholder="메시지 (/ 키로 바로 쓰기)" aria-label="채팅 메시지" autocomplete="off"><button class="main">보내기</button></form></div></div>
+<div id="wrap"><canvas id="cv" aria-label="맵 편집 화면"></canvas><div id="hud"></div><div id="toast" hidden></div><div id="fade"></div><div id="chat" hidden><div id="chatHead">채팅 <select id="chatRoom" aria-label="채팅방"></select><button id="chatAdd" title="채팅방 만들기">+방</button><button id="chatDel" title="이 채팅방 지우기">삭제</button><span id="chatBadge" hidden></span><button id="chatMin">접기</button></div><div id="chatLog" aria-live="polite"></div><form id="chatForm"><input id="chatIn" maxlength="300" placeholder="메시지 (/ 키로 바로 쓰기)" aria-label="채팅 메시지" autocomplete="off"><button class="main">보내기</button></form></div></div>
 <aside id="side">
 <section><h2>레이어<span class="grow"></span><button id="addSit" style="min-height:28px;font-size:12px">상황 레이어 +</button></h2><div id="layers"></div>
 <div class="hint">상황 레이어(밤·꿈 등)는 모든 맵에서 같은 이름으로 만들고, 게임에서는 기본으로 숨겨져요.</div></section>
@@ -268,6 +274,8 @@ function setMap(m,keepView){
  try{localStorage.setItem('mbe-last',m.name)}catch(e){}
 }
 function renderMapList(){
+ {let h='',last=null;MAPS.forEach((m,i)=>{if(m.folder!==last){last=m.folder;h+=`<div class="fd">${esc(m.folder||'(폴더 없음)')}</div>`}h+=`<button data-i="${i}" class="${m===M?'on':''}" title="${esc(m.folder)}/${esc(m.name)} · ${m.w}×${m.h}">${esc(m.name)}${SYNC.dots(m)}</button>`});
+  const t=$('#tmaps');t.innerHTML=h;t.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const m=MAPS[+b.dataset.i];if(m&&m!==M)setMap(m)});const on=t.querySelector('.on');on&&on.scrollIntoView({block:'nearest'})}
  $('#mapList').innerHTML=MAPS.map((m,i)=>`<button data-i="${i}" class="${m===M?'on':''}">${esc(m.name)}${SYNC.dots(m)}<small>${esc(m.folder)} · ${m.w}×${m.h}</small></button>`).join('');
 }
 
@@ -1159,23 +1167,56 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
  tick(){let ch=false;for(const p of Object.values(this.others)){if(!p.test)continue;if(p.fx===undefined){p.fx=p.tx;p.fy=p.ty}const dx=p.tx-p.fx,dy=p.ty-p.fy;const st=0.033/0.15;p.mv=Math.abs(dx)+Math.abs(dy)>0.001;if(p.mv){if(Math.abs(dx)+Math.abs(dy)>3){p.fx=p.tx;p.fy=p.ty}else{p.fx+=Math.sign(dx)*Math.min(Math.abs(dx),st);p.fy+=Math.sign(dy)*Math.min(Math.abs(dy),st)}ch=true}}if(ch&&M)draw()},
  // ---- chat ----
  bubbles:{},unread:0,
+ room:'main',rooms:{},keys:{},chatUn:null,
+ b64e(u){return btoa(String.fromCharCode(...new Uint8Array(u)))},
+ b64d(t){return Uint8Array.from(atob(t),c=>c.charCodeAt(0))},
+ async kdf(pass,salt){const b=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:this.b64d(salt),iterations:150000,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])},
+ async enc(k,t){const iv=crypto.getRandomValues(new Uint8Array(12));const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(t));return this.b64e(iv)+'.'+this.b64e(c)},
+ async dec(k,e){const [iv,c]=e.split('.');return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:this.b64d(iv)},k,this.b64d(c)))},
+ chatPath(r){return r==='main'?'chat':'chatR/'+r},
+ renderRooms(){const sel=$('#chatRoom');const ids=['main',...Object.keys(this.rooms).sort((a,b)=>(this.rooms[a].at||0)-(this.rooms[b].at||0))];
+  if(this.room!=='main'&&!this.rooms[this.room]){this.room='main';this.openRoom('main')}
+  sel.innerHTML=ids.map(id=>{const r=id==='main'?{name:'전체'}:this.rooms[id];return `<option value="${id}"${id===this.room?' selected':''}>${r.lock?'🔒 ':''}${esc(r.name)}</option>`}).join('');$('#chatDel').disabled=this.room==='main'},
+ askPass(r,title,fn){dialog(`<h3>${esc(title)}</h3><label>비밀번호 <input type="password" id="crP" autocomplete="off"></label><p class="hint" id="crM"></p><div class="row"><button class="main" id="crOk">확인</button><button data-close>취소</button></div>`,b=>{
+   const go=async()=>{const p=b.querySelector('#crP').value;try{const k=await this.kdf(p,r.salt);if(await this.dec(k,r.chk)!=='ok')throw 0;closeDlg();fn(k)}catch(e){b.querySelector('#crM').textContent='비밀번호가 달라요.'}};
+   b.querySelector('#crOk').onclick=go;b.querySelector('#crP').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')go()}})},
+ openRoom(id){
+  const r=id==='main'?{}:this.rooms[id];if(!r&&id!=='main')return;
+  if(r.lock&&!this.keys[id]){this.askPass(r,`"${r.name}" 채팅방 비밀번호`,k=>{this.keys[id]=k;this.openRoom(id)});$('#chatRoom').value=this.room;return}
+  if(this.chatUn)this.chatUn();this.room=id;$('#chatLog').innerHTML='';this.renderRooms();
+  this.chatUn=FB.onChildAdded(FB.query(this.r(this.chatPath(id)),FB.limitToLast(100)),s=>this.onChat(s.val()));
+ },
  chatInit(){
   $('#chat').hidden=false;
   try{if(localStorage.getItem('mbe-chatmin'))this.chatMin(true)}catch(e){}
-  FB.onChildAdded(FB.query(this.r('chat'),FB.limitToLast(100)),s=>this.onChat(s.val()));
-  $('#chatForm').onsubmit=e=>{e.preventDefault();const t=$('#chatIn').value.trim();if(!t)return;$('#chatIn').value='';FB.push(this.r('chat'),{u:this.me,n:this.name,c:this.color,t:t.slice(0,300),m:M?M.id:'',mn:M?M.name:'',at:FB.serverTimestamp()}).catch(e=>toast('채팅을 못 보냈어요: '+e.message))};
+  FB.onValue(this.r('chatRooms'),s=>{this.rooms=s.val()||{};this.renderRooms()});
+  this.openRoom('main');
+  $('#chatRoom').onchange=e=>this.openRoom(e.target.value);
+  $('#chatAdd').onclick=()=>dialog(`<h3>채팅방 만들기</h3><label>방 이름 <input type="text" id="crN" maxlength="20"></label><label>비밀번호 <input type="password" id="crP" autocomplete="new-password" placeholder="비워 두면 누구나 들어와요"></label><p class="hint">비밀번호를 정하면 대화가 그 비밀번호로 잠겨서, 비밀번호를 아는 사람만 읽고 쓸 수 있어요. 비밀번호를 잊으면 그 방 대화는 아무도 못 열어요.</p><div class="row"><button class="main" id="crOk">만들기</button><button data-close>취소</button></div>`,b=>{
+   b.querySelectorAll('input').forEach(i=>i.onkeydown=e=>e.stopPropagation());
+   b.querySelector('#crOk').onclick=async()=>{const n=b.querySelector('#crN').value.trim(),p=b.querySelector('#crP').value;if(!n)return toast('방 이름을 쓰세요.');
+    const id=FB.push(this.r('chatRooms')).key;const r={name:n.slice(0,20),by:this.name,at:Date.now(),lock:!!p};let k=null;
+    if(p){r.salt=this.b64e(crypto.getRandomValues(new Uint8Array(16)));k=await this.kdf(p,r.salt);r.chk=await this.enc(k,'ok')}
+    try{await FB.set(this.r('chatRooms/'+id),r);if(k)this.keys[id]=k;this.rooms[id]=r;closeDlg();this.openRoom(id);toast(`"${r.name}" 방을 만들었어요.`)}catch(e){toast('방을 못 만들었어요: '+e.message)}}});
+  $('#chatDel').onclick=()=>{const id=this.room,r=this.rooms[id];if(id==='main'||!r)return;
+   const del=()=>ask(`"${r.name}" 채팅방과 대화를 모두 지울까요? 되살릴 수 없어요.`,'지우기',async()=>{try{await FB.remove(this.r('chatR/'+id));await FB.remove(this.r('chatRooms/'+id));delete this.keys[id];this.openRoom('main');toast('채팅방을 지웠어요.')}catch(e){toast('못 지웠어요: '+e.message)}});
+   if(r.lock)this.askPass(r,`"${r.name}"을 지우려면 비밀번호`,()=>del());else del()};
+  $('#chatForm').onsubmit=async e=>{e.preventDefault();const t=$('#chatIn').value.trim();if(!t)return;$('#chatIn').value='';const id=this.room,k=this.keys[id];
+   const v={u:this.me,n:this.name,c:this.color,m:M?M.id:'',mn:M?M.name:'',at:FB.serverTimestamp()};if(k)v.e=await this.enc(k,t.slice(0,300));else v.t=t.slice(0,300);
+   FB.push(this.r(this.chatPath(id)),v).catch(e=>toast('채팅을 못 보냈어요: '+e.message))};
   $('#chatMin').onclick=()=>this.chatMin(!$('#chat').classList.contains('min'));
   $('#chatIn').addEventListener('keydown',e=>{if(e.key==='Escape'){e.target.blur()}e.stopPropagation()});
  },
  chatMin(v){$('#chat').classList.toggle('min',v);$('#chatMin').textContent=v?'펴기':'접기';if(!v){this.unread=0;$('#chatBadge').hidden=true;const l=$('#chatLog');l.scrollTop=l.scrollHeight}try{v?localStorage.setItem('mbe-chatmin','1'):localStorage.removeItem('mbe-chatmin')}catch(e){}},
  onChat(v){
-  if(!v||!v.t)return;const l=$('#chatLog');const near=l.scrollHeight-l.scrollTop-l.clientHeight<40;
-  const p=document.createElement('p');const b=document.createElement('b');b.textContent=v.n||'?';b.style.color=v.c||'inherit';p.appendChild(b);p.appendChild(document.createTextNode(v.t));
+  if(!v||!(v.t||v.e))return;const room=this.room;const l=$('#chatLog');const near=l.scrollHeight-l.scrollTop-l.clientHeight<40;
+  const p=document.createElement('p');const b=document.createElement('b');b.textContent=v.n||'?';b.style.color=v.c||'inherit';p.appendChild(b);const tn=document.createTextNode(v.t||'…');p.appendChild(tn);
   const d=v.at?new Date(v.at):new Date();const sm=document.createElement('small');sm.textContent=`${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}${v.mn?' · '+v.mn:''}`;
   if(v.m){sm.title='이 맵으로 가기';sm.onclick=()=>{const m=MAPS.find(x=>x.id===v.m);if(m&&m!==M)setMap(m)}}p.appendChild(sm);
   l.appendChild(p);while(l.children.length>150)l.firstChild.remove();if(near||v.u===this.me)l.scrollTop=l.scrollHeight;
-  const fresh=!v.at||Date.now()-v.at<15000;
-  if(fresh&&v.u!==this.me){this.bubbles[v.u]={t:v.t,until:Date.now()+5000};draw();setTimeout(()=>draw(),5100);if($('#chat').classList.contains('min')){this.unread++;$('#chatBadge').textContent=this.unread;$('#chatBadge').hidden=false}}
+  const show=t=>{const fresh=!v.at||Date.now()-v.at<15000;
+   if(fresh&&v.u!==this.me&&room===this.room){this.bubbles[v.u]={t,until:Date.now()+5000};draw();setTimeout(()=>draw(),5100);if($('#chat').classList.contains('min')){this.unread++;$('#chatBadge').textContent=this.unread;$('#chatBadge').hidden=false}}};
+  if(v.e){const k=this.keys[room];if(!k){tn.textContent='(잠긴 메시지)';return}this.dec(k,v.e).then(t=>{tn.textContent=t;show(t)}).catch(()=>{tn.textContent='(못 여는 메시지)'})}else show(v.t);
  },
  bubble(g,id,x,y){const b=this.bubbles[id];if(!b||b.until<Date.now())return;g.font='13px Geist,sans-serif';const t=b.t.length>40?b.t.slice(0,39)+'…':b.t;const w=g.measureText(t).width+12;g.fillStyle='rgba(255,255,255,.95)';g.fillRect(x-w/2,y-40,w,20);g.strokeStyle='#0006';g.strokeRect(x-w/2+.5,y-39.5,w-1,19);g.fillStyle='#111';g.fillText(t,x-w/2+6,y-25)},
  // ---- start ----
