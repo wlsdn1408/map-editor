@@ -720,7 +720,7 @@ $('#btnCheck').onclick=()=>{const r=showChecks();toast(r.length?`검사 결과 $
 
 /* ---------- dialogs ---------- */
 function dialog(html,bind){$('#dlgBox').innerHTML=html;$('#dlg').hidden=false;$('#dlgBox').querySelectorAll('[data-close]').forEach(b=>b.onclick=closeDlg);bind&&bind($('#dlgBox'));const f=$('#dlgBox').querySelector('input,button');f&&f.focus()}
-function closeDlg(){$('#dlg').hidden=true}
+function closeDlg(){if($('#dlg').dataset.lock)return;$('#dlg').hidden=true}
 function ask(q,ok,fn){dialog(`<h3>${esc(q)}</h3><div class="row"><button class="main" id="askOk">${esc(ok)}</button><button data-close>취소</button></div>`,b=>b.querySelector('#askOk').onclick=()=>{closeDlg();fn()})}
 $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
 function mapForm(m,title,okText,fn){
@@ -1124,6 +1124,9 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
    try{this.name=localStorage.getItem('mbe-name')||'';this.color=localStorage.getItem('mbe-color')||''}catch(e){}
    if(!this.color){this.color=PCOL[Math.floor(Math.random()*PCOL.length)];try{localStorage.setItem('mbe-color',this.color)}catch(e){}}
    if(!this.name)this.name='손님'+Math.floor(Math.random()*90+10);
+   const tmo=(p,ms,msg)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error(msg)),ms))]);
+   let member=false;try{member=(await tmo(FB.get(this.r('members/'+this.me)),10000,'데이터베이스에 연결이 안 돼요')).exists()}catch(e){if(/연결/.test(e.message))throw e}
+   if(!member){const ok=await this.askCode();if(!ok)throw new Error('팀 암호를 넣지 않았어요');}
    const idx=(await Promise.race([FB.get(this.r('index')),new Promise((_,j)=>setTimeout(()=>j(new Error('데이터베이스에 연결이 안 돼요')),10000))])).val();
    this.on=true;$('#btnName').hidden=false;
    const pr=this.r('presence/'+this.me);FB.onDisconnect(pr).remove();
@@ -1134,6 +1137,16 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
   }catch(e){this.on=false;toast('같이 편집 연결 실패: '+(e.message||e)+' · 혼자 편집으로 열었어요.',7000);return false}
  },
  listenIndex(){const rf=this.r('index');FB.onChildAdded(rf,s=>this.onIndex(s.key,s.val()));FB.onChildChanged(rf,s=>this.onIndex(s.key,s.val()));FB.onChildRemoved(rf,s=>this.onIndex(s.key,null))},
+ askCode(){return new Promise(res=>{
+  dialog(`<h3>팀 암호</h3><p class="hint">같이 편집하는 사람만 들어올 수 있어요. 암호는 이 브라우저에서 한 번만 넣으면 돼요.</p><label>암호 <input type="password" id="cdIn" autocomplete="off"></label><div class="hint" id="cdMsg" style="color:#e5484d"></div><div class="row"><button class="main" id="cdOk">들어가기</button><button id="cdNo">혼자 편집으로 열기</button></div>`,b=>{
+   const go=async()=>{const v=b.querySelector('#cdIn').value.trim();if(!v)return;const tries=[v];if(/^\d+$/.test(v))tries.push(Number(v));
+    for(const t of tries){try{await FB.set(this.r('members/'+this.me),t);delete $('#dlg').dataset.lock;closeDlg();res(true);return}catch(e){}}
+    b.querySelector('#cdMsg').textContent='암호가 맞지 않아요.'};
+   b.querySelector('#cdOk').onclick=go;b.querySelector('#cdIn').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+   b.querySelector('#cdNo').onclick=()=>{delete $('#dlg').dataset.lock;closeDlg();res(false)};
+  });
+  $('#dlg').dataset.lock='1';
+ })},
  askName(){dialog(`<h3>같이 편집할 때 보일 이름</h3><label>이름 <input type="text" id="nmIn" value="${esc(this.name)}" maxlength="12"></label><div class="row">${PCOL.map(c=>`<button data-col="${c}" style="background:${c};width:36px" aria-label="색 ${c}">${c===this.color?'✓':''}</button>`).join('')}</div><div class="row"><button class="main" id="nmOk">확인</button></div>`,b=>{
   b.querySelectorAll('[data-col]').forEach(x=>x.onclick=()=>{this.color=x.dataset.col;b.querySelectorAll('[data-col]').forEach(y=>y.textContent=y===x?'✓':'')});
   b.querySelector('#nmOk').onclick=()=>{const n=b.querySelector('#nmIn').value.trim();if(n)this.name=n;try{localStorage.setItem('mbe-name',this.name);localStorage.setItem('mbe-color',this.color)}catch(e){}this.last='';this.pres();this.stat();closeDlg()}})}
