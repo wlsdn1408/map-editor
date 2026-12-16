@@ -726,7 +726,7 @@ $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
 function mapForm(m,title,okText,fn){
  dialog(`<h3>${esc(title)}</h3>
 <label>맵 이름 <input type="text" id="fName" value="${esc(m?m.name:'')}" placeholder="예: 1층_화장실"></label>
-<label>게임 폴더 안 위치 <input type="text" id="fFolder" value="${esc(m?m.folder:'집')}" placeholder="예: 집, 학교/1층"></label>
+${m?`<label>저장할 폴더 <input type="text" id="fFolder" value="${esc(m.folder)}" placeholder="예: 집, 학교/1층"></label>`:''}
 <label>종류 <select id="fKind">${['방','복도','길'].map(k=>`<option${m&&m.kind===k?' selected':''}>${k}</option>`).join('')}</select></label>
 <label>가로 칸 <input type="number" id="fW" min="2" max="200" value="${m?m.w:20}"></label>
 <label>세로 칸 <input type="number" id="fH" min="2" max="200" value="${m?m.h:15}"></label>
@@ -734,9 +734,10 @@ ${m?'<div class="hint">크기를 줄이면 오른쪽·아래쪽이 잘려요. �
 <div class="row"><button class="main" id="fOk">${esc(okText)}</button><button data-close>취소</button></div>`,b=>{
   b.querySelector('#fOk').onclick=()=>{const name=b.querySelector('#fName').value.trim().replace(/[\\/:*?"<>|]/g,'_');if(!name)return toast('이름을 적어 주세요.');
    if(MAPS.some(x=>x.name===name&&x!==m))return toast('같은 이름의 맵이 이미 있어요.');
-   fn({name,folder:b.querySelector('#fFolder').value.trim().replace(/^[\\/]+|[\\/]+$/g,'').replace(/\\/g,'/')||'맵',kind:b.querySelector('#fKind').value,w:Math.max(2,Math.min(200,+b.querySelector('#fW').value||20)),h:Math.max(2,Math.min(200,+b.querySelector('#fH').value||15))});closeDlg()}});
+   fn({name,folder:(b.querySelector('#fFolder')?b.querySelector('#fFolder').value:guessFolder(name)).trim().replace(/^[\\/]+|[\\/]+$/g,'').replace(/\\/g,'/')||'맵',kind:b.querySelector('#fKind').value,w:Math.max(2,Math.min(200,+b.querySelector('#fW').value||20)),h:Math.max(2,Math.min(200,+b.querySelector('#fH').value||15))});closeDlg()}});
 }
 $('#newMap').onclick=()=>mapForm(null,'새 맵 만들기','만들기',v=>{const m=newMapObj(v.name,v.w,v.h,v.folder,v.kind);for(const n of knownSits())if(!m.sit.some(s=>s.name===n)){m.sit.push({name:n});m.px[n]=mk(m.w*CELL,m.h*CELL)}MAPS.push(m);m.changed=true;SYNC.pushFull(m);setMap(m);dirty();toast('새 맵을 만들었어요. 바닥 타일을 깔면 이동칸이 같이 칠해져요.')});
+function guessFolder(n){if(/^학교/.test(n)){const f=n.match(/^학교_(\d층|지하)/);return f?'학교/'+f[1]:'학교'}if(/^(길|놀이터|공터)/.test(n))return'길';if(/(카페|편의점|가게)/.test(n))return'가게';return'집'}
 function knownSits(){const s=new Set();for(const m of MAPS)for(const x of m.sit)s.add(x.name);return[...s]}
 $('#mapSet').onclick=()=>mapForm(M,'맵 설정','바꾸기',async v=>{
  const old=M.name;if(v.name!==old){for(const m of MAPS)for(const d of m.doors)if(d.target===old){d.target=v.name;m.changed=true;if(d.name==='문_'+old||d.name.startsWith('문_'+old+'_'))d.name=d.name.replace('문_'+old,'문_'+v.name)}await dbDel('maps',old);M.name=v.name}
@@ -915,10 +916,13 @@ function exportDlg(){
  dialog(`<h3>내보내기</h3>
 <p class="hint">맵마다 <b>${esc(M.folder)}/${esc(M.name)}_배경/</b> 안에 배경.png, 상황 레이어 png, 배경.tscn(그림·걷기칸·문), 원본.json을 만들어요. 가구를 놓을 맵 씬(${esc(M.folder)}/${esc(M.name)}.tscn)은 없을 때만 새로 만들고, 있으면 건드리지 않아서 가구가 안 사라져요.</p>
 ${r.length?`<p style="color:#e5484d">검사에서 고칠 것 ${r.length}개가 있어요. 그래도 내보낼 수 있어요.</p>`:''}
+<label>"${esc(M.name)}" 저장할 폴더 <input type="text" id="exDir" value="${esc(M.folder)}" placeholder="예: 집, 학교/1층"></label>
+<div class="hint">new-game 안의 폴더예요. 다른 맵의 문이 이 맵으로 넘어올 때도 이 경로를 써요.</div>
 <label><span><input type="checkbox" id="exAll"> 모든 맵 내보내기 (${MAPS.length}개)</span></label>
 <div class="row">${FS?'<button class="main" id="exFolder">게임 폴더에 바로 저장</button>':''}<button ${FS?'':'class="main"'} id="exZip">zip으로 받기</button><button id="exJson">원본(.json)만 받기</button><button data-close>닫기</button></div>
 <div class="hint" id="exMsg" style="margin-top:8px">${FS?'':'게임 폴더를 연결하면 zip 없이 게임 폴더에 바로 저장돼요.'}</div>`,b=>{
-  const maps=()=>b.querySelector('#exAll').checked?MAPS:[M];const msg=t=>b.querySelector('#exMsg').textContent=t;
+  const fi=b.querySelector("#exDir");fi.onchange=()=>{const v=fi.value.trim().replace(/\\/g,'/').replace(/^\/+|\/+$/g,'');if(v&&v!==M.folder){M.folder=v;M.changed=true;dirty();SYNC.pushMeta(M);renderMapList()}};
+  const maps=()=>{fi.onchange();return b.querySelector('#exAll').checked?MAPS:[M]};const msg=t=>b.querySelector('#exMsg').textContent=t;
   b.querySelector('#exZip').onclick=async()=>{msg('만드는 중…');let all=[];for(const m of maps())all=all.concat(await filesFor(m));const z=await zip(all);await saveFile((maps().length>1?'맵_전체':M.name)+'.zip',z,msg)};
   b.querySelector('#exJson').onclick=async()=>{const m=M;await saveFile(m.name+'_원본.json',new Blob([await exportJSON(m)],{type:'application/json'}),msg)};
   const fb=b.querySelector('#exFolder');if(fb)fb.onclick=async()=>{
