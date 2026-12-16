@@ -30,7 +30,7 @@ input[type=number]{width:72px}
 #tools hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
 #wrap{position:relative;overflow:hidden;background:light-dark(#d4d6da,#0b0c0e);touch-action:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
-#hud{position:absolute;left:8px;bottom:8px;font-size:12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:3px 8px;pointer-events:none;opacity:.9}
+#hud{position:absolute;left:8px;max-width:calc(100% - 340px);bottom:8px;font-size:12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:3px 8px;pointer-events:none;opacity:.9}
 #toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--acc);border-radius:8px;padding:6px 14px;font-size:14px;max-width:90%;pointer-events:none;transition:opacity .2s}
 #toast[hidden]{display:block;opacity:0}
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .25s}
@@ -67,6 +67,15 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 #fileList label{justify-content:flex-start;margin:2px 0}
 @media(max-width:900px){#body{grid-template-columns:52px minmax(0,1fr)}aside{position:fixed;right:0;top:52px;bottom:0;width:min(360px,90vw);z-index:5;transform:translateX(100%);transition:transform .2s}aside.open{transform:none}#sideBtn{display:inline-block}}
 #sideBtn{display:none}
+#chat{position:absolute;right:8px;bottom:8px;width:min(320px,calc(100% - 16px));background:var(--panel);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;max-height:45%;font-size:14px;box-shadow:0 4px 16px #0004}
+#chat[hidden]{display:none}
+#chatHead{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-bottom:1px solid var(--line);font-weight:700;font-size:13px}
+#chatHead button{min-height:28px;font-size:12px;margin-left:auto}
+#chatLog{overflow:auto;padding:6px 10px;flex:1;min-height:60px}
+#chatLog p{margin:2px 0;overflow-wrap:anywhere}#chatLog b{margin-right:4px}#chatLog small{opacity:.55;margin-left:4px;font-size:11px;cursor:pointer}
+#chatForm{display:flex;gap:4px;padding:6px;border-top:1px solid var(--line)}#chatForm input{flex:1;min-height:34px}
+#chat.min #chatLog,#chat.min #chatForm{display:none}
+#chatBadge{background:var(--acc);color:#fff;border-radius:9px;padding:0 6px;font-size:11px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header>
@@ -98,7 +107,7 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 <button id="redoB" title="다시 하기 (Ctrl+Shift+Z)"><b>↷</b>다시</button>
 <button id="fitB" title="화면 맞추기 (0)"><b>⤢</b>맞추기</button>
 </nav>
-<div id="wrap"><canvas id="cv" aria-label="맵 편집 화면"></canvas><div id="hud"></div><div id="toast" hidden></div><div id="fade"></div></div>
+<div id="wrap"><canvas id="cv" aria-label="맵 편집 화면"></canvas><div id="hud"></div><div id="toast" hidden></div><div id="fade"></div><div id="chat" hidden><div id="chatHead">채팅 <span id="chatBadge" hidden></span><button id="chatMin">접기</button></div><div id="chatLog" aria-live="polite"></div><form id="chatForm"><input id="chatIn" maxlength="300" placeholder="메시지 (/ 키로 바로 쓰기)" aria-label="채팅 메시지" autocomplete="off"><button class="main">보내기</button></form></div></div>
 <aside id="side">
 <section><h2>레이어<span class="grow"></span><button id="addSit" style="min-height:28px;font-size:12px">상황 레이어 +</button></h2><div id="layers"></div>
 <div class="hint">상황 레이어(밤·꿈 등)는 모든 맵에서 같은 이름으로 만들고, 게임에서는 기본으로 숨겨져요.</div></section>
@@ -932,7 +941,7 @@ async function saveFile(name,blob,msg){
 
 /* ---------- keys ---------- */
 function help(){dialog(`<h3>단축키</h3><div class="keys">
-${[['B','타일 깔기'],['P','연필 (도트)'],['E','지우개'],['G','채우기'],['I / Alt+클릭','스포이트'],['M','범위 선택'],['Q','칸 단위 ↔ 도트 단위'],['W','이동칸 칠하기'],['D','문 놓기'],['H / 스페이스+끌기 / 휠 클릭','화면 옮기기'],['휠, + / -','확대 / 축소'],['0','화면 맞추기'],['Ctrl+Z / Ctrl+Shift+Z, Ctrl+Y','되돌리기 / 다시'],['Ctrl+C / X / V','복사 / 잘라내기 / 붙여넣기 (사진도 Ctrl+V)'],['F / Shift+F','좌우 / 상하 반전'],['Enter / Esc','확정 / 취소'],['Delete','선택한 곳이나 문 지우기'],['[ / ]','붓 굵기'],['Ctrl+A','맵 전체 선택'],['1 / 2 / 3','이동칸 / 문 / 격자 보이기'],['T','걸어 보기 (방향키·WASD, Esc로 끝)'],['Ctrl+S','지금 저장'],['Ctrl+E','내보내기'],['?','이 창']].map(([k,v])=>`<kbd>${k}</kbd><span>${v}</span>`).join('')}
+${[['B','타일 깔기'],['P','연필 (도트)'],['E','지우개'],['G','채우기'],['I / Alt+클릭','스포이트'],['M','범위 선택'],['Q','칸 단위 ↔ 도트 단위'],['W','이동칸 칠하기'],['D','문 놓기'],['H / 스페이스+끌기 / 휠 클릭','화면 옮기기'],['휠, + / -','확대 / 축소'],['0','화면 맞추기'],['Ctrl+Z / Ctrl+Shift+Z, Ctrl+Y','되돌리기 / 다시'],['Ctrl+C / X / V','복사 / 잘라내기 / 붙여넣기 (사진도 Ctrl+V)'],['F / Shift+F','좌우 / 상하 반전'],['Enter / Esc','확정 / 취소'],['Delete','선택한 곳이나 문 지우기'],['[ / ]','붓 굵기'],['Ctrl+A','맵 전체 선택'],['1 / 2 / 3','이동칸 / 문 / 격자 보이기'],['T','걸어 보기 (방향키·WASD, Esc로 끝)'],['Ctrl+S','지금 저장'],['Ctrl+E','내보내기'],['/','채팅 쓰기 (같이 편집 중)'],['?','이 창']].map(([k,v])=>`<kbd>${k}</kbd><span>${v}</span>`).join('')}
 </div><div class="row"><button data-close class="main">닫기</button></div>`)}
 $('#btnHelp').onclick=help;$('#btnName').onclick=()=>SYNC.askName();
 document.addEventListener('keydown',e=>{
@@ -941,6 +950,7 @@ document.addEventListener('keydown',e=>{
  if(TEST){keys.add(e.key.length===1?e.key.toLowerCase():e.key);if(e.key.startsWith('Arrow'))e.preventDefault();if(e.key==='Escape'||e.key.toLowerCase()==='t')stopTest();return}
  const k=e.key.toLowerCase(),m=e.ctrlKey||e.metaKey;
  if(e.key===' '){spaceDown=true;e.preventDefault();return}
+ if(e.key==='/'&&SYNC.on){e.preventDefault();SYNC.chatMin(false);$('#chatIn').focus();return}
  if(m&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return}
  if(m&&k==='y'){e.preventDefault();redo();return}
  if(m&&k==='c'){e.preventDefault();selAction('copy');return}
@@ -1076,12 +1086,33 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
    if(p.m!==M.id)continue;
    if(p.test){const fx=p.fx??p.tx,fy=p.fy??p.ty;const X=ox+fx*S,Y=oy+fy*S;
     if(PLAYER){g.imageSmoothingEnabled=false;g.drawImage(PLAYER,(p.mv?[0,1,2,1][Math.floor(performance.now()/200)%4]:1)*32,p.row*48,32,48,X,Y+(16-8-24)*z,32*z,48*z)}else{g.fillStyle=p.c;g.fillRect(X+8*z,Y,16*z,24*z)}
-    this.tag(g,p,X+S/2,Y-16*z)}
-   else if(p.x>=0){g.strokeStyle=p.c;g.lineWidth=2;g.strokeRect(ox+p.x*S+1,oy+p.y*S+1,S-2,S-2);this.tag(g,p,ox+p.x*S+S/2,oy+p.y*S-2)}
+    this.tag(g,p,X+S/2,Y-16*z);this.bubble(g,id,X+S/2,Y-16*z-2)}
+   else if(p.x>=0){g.strokeStyle=p.c;g.lineWidth=2;g.strokeRect(ox+p.x*S+1,oy+p.y*S+1,S-2,S-2);this.tag(g,p,ox+p.x*S+S/2,oy+p.y*S-2);this.bubble(g,id,ox+p.x*S+S/2,oy+p.y*S-4)}
   }
  },
  tag(g,p,x,y){g.font='12px Geist,sans-serif';const w=g.measureText(p.n).width+8;g.fillStyle=p.c;g.fillRect(x-w/2,y-16,w,15);g.fillStyle='#fff';g.fillText(p.n,x-w/2+4,y-4)},
  tick(){let ch=false;for(const p of Object.values(this.others)){if(!p.test)continue;if(p.fx===undefined){p.fx=p.tx;p.fy=p.ty}const dx=p.tx-p.fx,dy=p.ty-p.fy;const st=0.033/0.15;p.mv=Math.abs(dx)+Math.abs(dy)>0.001;if(p.mv){if(Math.abs(dx)+Math.abs(dy)>3){p.fx=p.tx;p.fy=p.ty}else{p.fx+=Math.sign(dx)*Math.min(Math.abs(dx),st);p.fy+=Math.sign(dy)*Math.min(Math.abs(dy),st)}ch=true}}if(ch&&M)draw()},
+ // ---- chat ----
+ bubbles:{},unread:0,
+ chatInit(){
+  $('#chat').hidden=false;
+  try{if(localStorage.getItem('mbe-chatmin'))this.chatMin(true)}catch(e){}
+  FB.onChildAdded(FB.query(this.r('chat'),FB.limitToLast(100)),s=>this.onChat(s.val()));
+  $('#chatForm').onsubmit=e=>{e.preventDefault();const t=$('#chatIn').value.trim();if(!t)return;$('#chatIn').value='';FB.push(this.r('chat'),{u:this.me,n:this.name,c:this.color,t:t.slice(0,300),m:M?M.id:'',mn:M?M.name:'',at:FB.serverTimestamp()}).catch(e=>toast('채팅을 못 보냈어요: '+e.message))};
+  $('#chatMin').onclick=()=>this.chatMin(!$('#chat').classList.contains('min'));
+  $('#chatIn').addEventListener('keydown',e=>{if(e.key==='Escape'){e.target.blur()}e.stopPropagation()});
+ },
+ chatMin(v){$('#chat').classList.toggle('min',v);$('#chatMin').textContent=v?'펴기':'접기';if(!v){this.unread=0;$('#chatBadge').hidden=true;const l=$('#chatLog');l.scrollTop=l.scrollHeight}try{v?localStorage.setItem('mbe-chatmin','1'):localStorage.removeItem('mbe-chatmin')}catch(e){}},
+ onChat(v){
+  if(!v||!v.t)return;const l=$('#chatLog');const near=l.scrollHeight-l.scrollTop-l.clientHeight<40;
+  const p=document.createElement('p');const b=document.createElement('b');b.textContent=v.n||'?';b.style.color=v.c||'inherit';p.appendChild(b);p.appendChild(document.createTextNode(v.t));
+  const d=v.at?new Date(v.at):new Date();const sm=document.createElement('small');sm.textContent=`${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}${v.mn?' · '+v.mn:''}`;
+  if(v.m){sm.title='이 맵으로 가기';sm.onclick=()=>{const m=MAPS.find(x=>x.id===v.m);if(m&&m!==M)setMap(m)}}p.appendChild(sm);
+  l.appendChild(p);while(l.children.length>150)l.firstChild.remove();if(near||v.u===this.me)l.scrollTop=l.scrollHeight;
+  const fresh=!v.at||Date.now()-v.at<15000;
+  if(fresh&&v.u!==this.me){this.bubbles[v.u]={t:v.t,until:Date.now()+5000};draw();setTimeout(()=>draw(),5100);if($('#chat').classList.contains('min')){this.unread++;$('#chatBadge').textContent=this.unread;$('#chatBadge').hidden=false}}
+ },
+ bubble(g,id,x,y){const b=this.bubbles[id];if(!b||b.until<Date.now())return;g.font='13px Geist,sans-serif';const t=b.t.length>40?b.t.slice(0,39)+'…':b.t;const w=g.measureText(t).width+12;g.fillStyle='rgba(255,255,255,.95)';g.fillRect(x-w/2,y-40,w,20);g.strokeStyle='#0006';g.strokeRect(x-w/2+.5,y-39.5,w-1,19);g.fillStyle='#111';g.fillText(t,x-w/2+6,y-25)},
  // ---- start ----
  async start(){
   if(typeof FB==='undefined'||location.protocol==='file:')return false;
@@ -1097,7 +1128,7 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
    const pr=this.r('presence/'+this.me);FB.onDisconnect(pr).remove();
    FB.onValue(this.r('presence'),s=>{const all=s.val()||{};const o={};for(const k in all)if(k!==this.me){o[k]={...(this.others[k]||{}),...all[k]}}this.others=o;this.stat();renderMapList();draw()});
    const sh=this.r('sheets');FB.onChildAdded(sh,s=>this.onSheet(s.key,s.val()));FB.onChildChanged(sh,s=>this.onSheet(s.key,s.val()));
-   setInterval(()=>this.tick(),33);
+   setInterval(()=>this.tick(),33);this.chatInit();
    return{idx:idx||{}};
   }catch(e){this.on=false;toast('같이 편집 연결 실패: '+(e.message||e)+' · 혼자 편집으로 열었어요.',7000);return false}
  },
