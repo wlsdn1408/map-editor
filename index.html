@@ -347,8 +347,9 @@ function applyDiff(r,k){ // k=0 before, 1 after
  if(DSEL&&!m.doors.find(d=>d.id===DSEL))DSEL=null;
  SYNC.push(m,r,k);
 }
-function undo(){if(FL){if(FL.lifted){FL.x=FL.ox;FL.y=FL.oy;commitFL()}else FL=null;draw();return}if(!M.undo.length)return toast('더 되돌릴 게 없어요. (내가 한 것만 되돌려요)');const r=M.undo.pop();applyDiff(r,0);M.redo.push(r);dirty();renderOpts();draw()}
-function redo(){if(!M.redo.length)return;const r=M.redo.pop();applyDiff(r,1);M.undo.push(r);dirty();renderOpts();draw()}
+const PVBLOCK=()=>{if(PREV){toast('미리보기 중에는 편집할 수 없어요. 👁 미리보기를 다시 누르면 돌아가요.');return true}return false};
+function undo(){if(PVBLOCK())return;if(FL){if(FL.lifted){FL.x=FL.ox;FL.y=FL.oy;commitFL()}else FL=null;draw();return}if(!M.undo.length)return toast('더 되돌릴 게 없어요. (내가 한 것만 되돌려요)');const r=M.undo.pop();applyDiff(r,0);M.redo.push(r);dirty();renderOpts();draw()}
+function redo(){if(PVBLOCK())return;if(!M.redo.length)return;const r=M.redo.pop();applyDiff(r,1);M.undo.push(r);dirty();renderOpts();draw()}
 
 /* ---------- view ---------- */
 function resize(){dpr=window.devicePixelRatio||1;cv.width=Math.round(wrap.clientWidth*dpr);cv.height=Math.round(wrap.clientHeight*dpr);draw()}
@@ -561,7 +562,7 @@ cv.addEventListener('contextmenu',e=>e.preventDefault());
 function onDown(e){
  if(!M||TEST)return;try{cv.setPointerCapture(e.pointerId)}catch(_){}const p=toMap(e);hover=p;
  const right=e.button===2;
- if(e.button===1||e.button===2||spaceDown||tool==='hand'){{const r=cv.getBoundingClientRect();stroke={pan:true,mx:(e.clientX-r.left-ox)/z,my:(e.clientY-r.top-oy)/z}}return}
+ if(e.button===1||e.button===2||spaceDown||tool==='hand'||PREV){{const r=cv.getBoundingClientRect();stroke={pan:true,mx:(e.clientX-r.left-ox)/z,my:(e.clientY-r.top-oy)/z}}return}
  if(e.altKey||tool==='pick'){pick(p);return}
  stroke={tool,right,last:p,start:p};
  if(PP&&tool==='door'){if(!inMap(M,p.cx,p.cy))return;const from=PP.from,fd=from.doors.find(d=>d.id===PP.id),tm=M;let d=doorAt(tm,p.cx,p.cy);begin();if(!d){d={id:uid(),name:'문_'+from.name,x:p.cx,y:p.cy,face:defaultFace(tm,p.cx,p.cy),arrive:0,target:'',pair:''};tm.doors.push(d)}end();
@@ -676,7 +677,7 @@ function flipClip(c,h){
  if(c.walk){const a=c.walk,b=[];for(let y=0;y<c.h;y++)for(let x=0;x<c.w;x++)b[idx(x,y)]=a[m(x,y)];c.walk=b}
  for(const n in c.px){const s=c.px[n],k=mk(s.width,s.height),g=k.getContext('2d');g.translate(h?s.width:0,h?0:s.height);g.scale(h?-1:1,h?1:-1);g.drawImage(s,0,0);c.px[n]=k}
 }
-function selAction(a){
+function selAction(a){if(a!=='copy'&&a!=='done'&&PVBLOCK())return;
  if(tool!=='sel')setTool('sel');
  if(a==='copy'){if(FL){CLIP=FL.clip;return toast('복사했어요.')}if(!SEL)return toast('먼저 범위를 고르세요.');CLIP=copyClip(SEL);toast('복사했어요.')}
  else if(a==='cut'){if(!SEL)return toast('먼저 범위를 고르세요.');CLIP=copyClip(SEL);begin();clearRect(SEL);end();toast('잘라냈어요.')}
@@ -719,9 +720,9 @@ function pasteImage(blob){
    put(k,v.x,v.y,f<1?'사진을 맵 크기에 맞게 줄여서 붙였어요. 범위를 먼저 고르면 그 크기에 맞춰 도트로 붙여요.':`사진을 ${AL} 레이어에 붙였어요. 범위를 먼저 고르면 그 크기에 맞춰 도트로 붙여요.`)}
  };im.src=u;
 }
-document.addEventListener('paste',e=>{const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;const it=[...(e.clipboardData?e.clipboardData.items:[])].find(i=>i.type.startsWith('image/'));e.preventDefault();if(it)pasteImage(it.getAsFile());else selAction('paste')});
+document.addEventListener('paste',e=>{if(PREV&&!(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))){e.preventDefault();PVBLOCK();return}const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;const it=[...(e.clipboardData?e.clipboardData.items:[])].find(i=>i.type.startsWith('image/'));e.preventDefault();if(it)pasteImage(it.getAsFile());else selAction('paste')});
 wrap.addEventListener('dragover',e=>e.preventDefault());
-wrap.addEventListener('drop',e=>{e.preventDefault();const fs=[...e.dataTransfer.files];const img=fs.find(f=>f.type.startsWith('image/'));const other=fs.filter(f=>/\.(json|tscn)$/i.test(f.name));if(other.length)importFiles(other);else if(img)pasteImage(img)});
+wrap.addEventListener('drop',e=>{e.preventDefault();if(PVBLOCK())return;const fs=[...e.dataTransfer.files];const img=fs.find(f=>f.type.startsWith('image/'));const other=fs.filter(f=>/\.(json|tscn)$/i.test(f.name));if(other.length)importFiles(other);else if(img)pasteImage(img)});
 
 /* ---------- doors pairing ---------- */
 function group(m,d){
@@ -760,7 +761,7 @@ function follow(){if(!TEST)return;let h=wrap.clientHeight;if(MOB.matches){const 
 function walkable(m,x,y){return inMap(m,x,y)&&m.walk[I(m,x,y)]===1}
 const ROW=[1,0,3,2];// face index(위,아래,왼,오) -> sprite row(0 down,1 up,2 right,3 left)
 let PREV=null;
-function setPreview(v){if(!!PREV===v)return;if(v){PREV={...VIS};for(const k of ['walk','door','grid'])VIS[k]=false;for(const l of TL)VIS[l.id]=true;VIS['덧칠']=true;if(M)for(const s of M.sit)VIS[s.name]=false;SEL=null;toast('미리보기: 게임에서 보이는 모습이에요. 다시 누르면 돌아가요.')}else{Object.assign(VIS,PREV);PREV=null}
+function setPreview(v){if(!!PREV===v)return;if(v){PREV={...VIS};for(const k of ['walk','door','grid'])VIS[k]=false;for(const l of TL)VIS[l.id]=true;VIS['덧칠']=true;if(M)for(const s of M.sit)VIS[s.name]=false;SEL=null;toast('미리보기: 게임에서 보이는 모습이에요. 편집은 잠기고 끌면 화면이 옮겨져요. 다시 누르면 돌아가요.',3500)}else{Object.assign(VIS,PREV);PREV=null}
  $('#prevB').classList.toggle('on',v);renderLayers();draw()}
 $('#prevB').onclick=()=>setPreview(!PREV);
 let JOY=-1;
@@ -1083,6 +1084,7 @@ document.addEventListener('keydown',e=>{
  if(!$('#dlg').hidden){if(e.key==='Escape')closeDlg();return}
  if(TEST){keys.add(e.key.length===1?e.key.toLowerCase():e.key);if(e.key.startsWith('Arrow'))e.preventDefault();if(e.key==='Escape'||e.key.toLowerCase()==='t')stopTest();return}
  const k=e.key.toLowerCase(),m=e.ctrlKey||e.metaKey;
+ if(PREV){if(k==='escape'){setPreview(false);return}if(m&&['z','y','x','v'].includes(k)||['delete','backspace','enter','f'].includes(k)){e.preventDefault();PVBLOCK();return}}
  if(e.key===' '){spaceDown=true;e.preventDefault();return}
  if(e.key==='/'&&SYNC.on){e.preventDefault();SYNC.chatMin(false);$('#chatIn').focus();return}
  if(m&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return}
