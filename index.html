@@ -92,7 +92,7 @@ aside{right:0;transform:translateX(105%)}aside.open{transform:none}
 #mbar .tg{display:contents}#mbL{display:flex;flex-direction:column;gap:4px;flex:0 0 auto}#mbR{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;align-content:start;flex:1;min-width:0}#mbR button{min-width:0;padding:0 1px;letter-spacing:-.04em}
 #curBox{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:3px 6px;min-height:42px;background:var(--soft);cursor:pointer}#curBox canvas{width:34px;height:34px;image-rendering:pixelated;border-radius:3px;background:repeating-conic-gradient(#8884 0 25%,#0000 0 50%) 0 0/8px 8px}#curBox span{font-size:11px;line-height:1.2}#mbar [hidden]{display:none}#mbar .tgl{display:none}#mbar .grp{display:flex;gap:4px;padding-right:6px;border-right:1px solid var(--line)}#mbar .grp:last-child{border-right:0}
 #mbar>*,#mbar button{flex-shrink:0}#mbar button{min-width:50px;min-height:42px;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 4px}#mbar button b{font-size:16px}
-#mbar #modeSw{display:flex;flex-direction:column;gap:3px;margin:0}#mbar #modeSw button{min-height:22px;font-size:11px;min-width:64px}
+#mbar #modeSwM{display:flex;flex-direction:column;gap:3px;margin:0}#mbar #modeSwM button{min-height:22px;font-size:11px;min-width:64px}
 #miniBox:not(.full){transform:scale(.75);transform-origin:top right}
 #chat{max-height:40%;width:min(260px,calc(100% - 16px))}
 #scrim{position:fixed;inset:0;background:#0006;z-index:14}
@@ -345,7 +345,7 @@ function redo(){if(!M.redo.length)return;const r=M.redo.pop();applyDiff(r,1);M.u
 function resize(){dpr=window.devicePixelRatio||1;cv.width=Math.round(wrap.clientWidth*dpr);cv.height=Math.round(wrap.clientHeight*dpr);draw()}
 function fit(){if(!M)return;const W=wrap.clientWidth,H=wrap.clientHeight;z=Math.max(.25,Math.min(6,Math.min((W-40)/(M.w*CELL),(H-40)/(M.h*CELL))));if(z>1)z=Math.floor(z*2)/2;ox=Math.round((W-M.w*CELL*z)/2);oy=Math.round((H-M.h*CELL*z)/2);draw()}
 function toMap(e){const r=cv.getBoundingClientRect();const sx=e.clientX-r.left,sy=e.clientY-r.top;const px=(sx-ox)/z,py=(sy-oy)/z;return{px,py,cx:Math.floor(px/CELL),cy:Math.floor(py/CELL),ix:Math.floor(px),iy:Math.floor(py)}}
-let rq=false;function draw(){if(!rq){rq=true;requestAnimationFrame(()=>{render();updateCur()})}}
+let rq=false;function draw(){if(!rq){rq=true;requestAnimationFrame(()=>{render();updateCur();syncClones()})}}
 const checker=(()=>{const c=mk(16,16),g=c.getContext('2d');g.fillStyle='#555';g.fillRect(0,0,16,16);g.fillStyle='#4a4a4a';g.fillRect(0,0,8,8);g.fillRect(8,8,8,8);return c})();
 function render(){
  rq=false;if(!M)return;
@@ -1082,10 +1082,13 @@ $('#sideBtn').onclick=()=>drawer('side');$('#toolsBtn').onclick=()=>drawer('tool
 $('#tmaps').addEventListener('click',()=>{if(MOB.matches)setTimeout(()=>drawer(null),50)});
 function placeTools(){const bar=$('#mbar'),nav=$('#tools');
  if(MOB.matches){if(bar.childElementCount)return;const L=document.createElement('div');L.id='mbL';const R=document.createElement('div');R.id='mbR';
-  L.appendChild($('#modeSw'));const cb=document.createElement('div');cb.id='curBox';cb.title='눌러서 고르기';cb.innerHTML='<canvas width="32" height="32"></canvas><span></span>';cb.onclick=()=>drawer('side');L.appendChild(cb);
-  nav.querySelectorAll('.tg').forEach(g=>{const ph=document.createElement('div');ph.hidden=true;g.before(ph);g.__ph=ph;R.appendChild(g)});bar.append(L,R)}
- else{if(!bar.childElementCount)return;nav.prepend($('#modeSw'));bar.querySelectorAll('.tg').forEach(g=>{if(g.__ph)g.__ph.replaceWith(g)});bar.innerHTML='';drawer(null)}
+  const cl=el=>{const c=el.cloneNode(true);c.querySelectorAll('[id]').forEach(e=>{e.dataset.proxy=e.id;e.removeAttribute('id')});if(c.id){c.dataset.proxy=c.id;c.removeAttribute('id')}
+   c.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.proxy)document.getElementById(b.dataset.proxy).click();else if(b.dataset.t)setTool(b.dataset.t)});return c};
+  const ms=cl($('#modeSw'));ms.id='modeSwM';L.appendChild(ms);const cb=document.createElement('div');cb.id='curBox';cb.title='눌러서 고르기';cb.innerHTML='<canvas width="32" height="32"></canvas><span></span>';cb.onclick=()=>drawer('side');L.appendChild(cb);
+  nav.querySelectorAll('.tg').forEach(g=>R.appendChild(cl(g)));bar.append(L,R)}
+ else{if(!bar.childElementCount)return;bar.innerHTML='';drawer(null)}
  setTimeout(()=>{resize&&resize();draw()},50)}
+function syncClones(){const bar=document.getElementById('mbar');if(!bar||!bar.childElementCount)return;bar.querySelectorAll('button').forEach(b=>{const o=b.dataset.proxy?document.getElementById(b.dataset.proxy):b.dataset.t?document.querySelector('#tools [data-t="'+b.dataset.t+'"]'):null;if(o){b.className=o.className;b.hidden=o.hidden;if(b.dataset.proxy==='selMode')b.textContent=o.textContent}})}
 function updateCur(){const cb=document.getElementById('curBox');if(!cb||!M)return;const c=cb.querySelector('canvas'),g=c.getContext('2d'),sp=cb.querySelector('span');g.clearRect(0,0,32,32);g.imageSmoothingEnabled=false;
  if(isTL(AL)){const s=SH[stamp.key];if(s){const w=stamp.w||1,h=stamp.h||1,m=Math.max(w,h);g.drawImage(s.img,stamp.x*CELL,stamp.y*CELL,w*CELL,h*CELL,(32-32*w/m)/2,(32-32*h/m)/2,32*w/m,32*h/m)}sp.textContent='타일\n'+(stamp.w>1||stamp.h>1?`${stamp.w}×${stamp.h}칸`:'1칸')}
  else{g.fillStyle=COL;g.fillRect(4,4,24,24);sp.textContent=`색\n굵기 ${BS}`}sp.style.whiteSpace='pre'}
