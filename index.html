@@ -934,18 +934,28 @@ async function filesFor(m){
  return out;
 }
 $('#btnExport').onclick=()=>exportDlg();
+async function gameDirs(){const out=[];const skip=/^(\.|_|addons$|\.godot$)/;
+ async function walk(h,path,dep){for await(const [n,c] of h.entries()){if(c.kind!=='directory'||skip.test(n)||/_배경$/.test(n))continue;const p=path?path+'/'+n:n;out.push(p);if(dep<2)await walk(c,p,dep+1)}}
+ await walk(FS,'',1);return out}
 function exportDlg(){
  if(FL)commitFL();
  const r=checks().filter(x=>x.bad);
  dialog(`<h3>내보내기</h3>
 <p class="hint">맵마다 <b>${esc(M.folder)}/${esc(M.name)}_배경/</b> 안에 배경.png, 상황 레이어 png, 배경.tscn(그림·걷기칸·문), 원본.json을 만들어요. 가구를 놓을 맵 씬(${esc(M.folder)}/${esc(M.name)}.tscn)은 없을 때만 새로 만들고, 있으면 건드리지 않아서 가구가 안 사라져요.</p>
 ${r.length?`<p style="color:#e5484d">검사에서 고칠 것 ${r.length}개가 있어요. 그래도 내보낼 수 있어요.</p>`:''}
-<label>"${esc(M.name)}" 저장할 폴더 <input type="text" id="exDir" value="${esc(M.folder)}" placeholder="예: 집, 학교/1층"></label>
+<label>"${esc(M.name)}" 저장할 폴더 <select id="exSel"></select></label>
+<label id="exNewL" hidden>새 폴더 이름 <input type="text" id="exDir" value="${esc(M.folder)}" placeholder="예: 집, 학교/1층"></label>
 <div class="hint">new-game 안의 폴더예요. 다른 맵의 문이 이 맵으로 넘어올 때도 이 경로를 써요.</div>
 <label><span><input type="checkbox" id="exAll"> 모든 맵 내보내기 (${MAPS.length}개)</span></label>
 <div class="row">${FS?'<button class="main" id="exFolder">게임 폴더에 바로 저장</button>':''}<button ${FS?'':'class="main"'} id="exZip">zip으로 받기</button><button id="exJson">원본(.json)만 받기</button><button data-close>닫기</button></div>
 <div class="hint" id="exMsg" style="margin-top:8px">${FS?'':'게임 폴더를 연결하면 zip 없이 게임 폴더에 바로 저장돼요.'}</div>`,b=>{
-  const fi=b.querySelector("#exDir");fi.onchange=()=>{const v=fi.value.trim().replace(/\\/g,'/').replace(/^\/+|\/+$/g,'');if(v&&v!==M.folder){M.folder=v;M.changed=true;dirty();SYNC.pushMeta(M);renderMapList()}};
+  const sel=b.querySelector('#exSel'),tx=b.querySelector('#exDir'),nl=b.querySelector('#exNewL');
+  const fill=list=>{const cur=sel.value||M.folder;const set=[...new Set([M.folder,...list].filter(Boolean))].sort((a,c)=>a.localeCompare(c,'ko'));sel.innerHTML=set.map(f=>`<option${f===cur?' selected':''}>${esc(f)}</option>`).join('')+'<option value="__new">+ 새 폴더 직접 쓰기…</option>'};
+  fill(MAPS.map(m=>m.folder));
+  if(FS)gameDirs().then(d=>fill([...MAPS.map(m=>m.folder),...d])).catch(()=>{});
+  const fi={get value(){return sel.value==='__new'?tx.value:sel.value}};
+  sel.onchange=()=>{nl.hidden=sel.value!=='__new';if(sel.value==='__new'){tx.value='';tx.focus()}else fi.onchange()};tx.onchange=()=>fi.onchange();
+  fi.onchange=()=>{const v=fi.value.trim().replace(/\\/g,'/').replace(/^\/+|\/+$/g,'');if(v&&v!==M.folder){M.folder=v;M.changed=true;dirty();SYNC.pushMeta(M);renderMapList()}};
   const maps=()=>{fi.onchange();return b.querySelector('#exAll').checked?MAPS:[M]};const msg=t=>b.querySelector('#exMsg').textContent=t;
   b.querySelector('#exZip').onclick=async()=>{msg('만드는 중…');let all=[];for(const m of maps())all=all.concat(await filesFor(m));const z=await zip(all);await saveFile((maps().length>1?'맵_전체':M.name)+'.zip',z,msg)};
   b.querySelector('#exJson').onclick=async()=>{const m=M;await saveFile(m.name+'_원본.json',new Blob([await exportJSON(m)],{type:'application/json'}),msg)};
