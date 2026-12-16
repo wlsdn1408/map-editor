@@ -120,7 +120,7 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 <section><h2>미니맵</h2><canvas id="mini" aria-label="미니맵"></canvas></section>
 <section><h2>맵 목록<span class="grow"></span><button id="newMap" style="min-height:28px;font-size:12px">새 맵</button><button id="openFile" style="min-height:28px;font-size:12px">파일 불러오기</button></h2>
 <div class="list" id="mapList"></div>
-<div class="row"><button id="mapSet">맵 설정</button><button id="mapDup">복제</button><button id="mapDel">삭제</button><button id="importGame" hidden>게임 폴더 맵 불러오기</button></div></section>
+<div class="row"><button id="mapSet">맵 설정</button><button id="mapDup">복제</button><button id="mapDel">삭제</button><button id="mapSnap">기록·되살리기</button><button id="importGame" hidden>게임 폴더 맵 불러오기</button></div></section>
 <section><h2>검사 결과</h2><div id="issues" class="hint">검사를 누르면 문 연결과 이동칸 규칙을 확인해요.</div></section>
 </aside>
 </div>
@@ -173,7 +173,7 @@ function blobToDataURL(b){return new Promise(r=>{const fr=new FileReader();fr.on
 
 /* ---------- IndexedDB ---------- */
 let DB=null;
-function idb(){return new Promise(res=>{try{const q=indexedDB.open('map-bg-editor',1);q.onupgradeneeded=()=>{const d=q.result;d.createObjectStore('maps',{keyPath:'name'});d.createObjectStore('sheets',{keyPath:'key'});d.createObjectStore('kv')};q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch(e){res(null)}})}
+function idb(){return new Promise(res=>{try{const q=indexedDB.open('map-bg-editor',2);q.onupgradeneeded=()=>{const d=q.result;for(const [n,o] of [['maps',{keyPath:'name'}],['sheets',{keyPath:'key'}],['kv',null],['snaps',{keyPath:'k'}]])if(!d.objectStoreNames.contains(n))o?d.createObjectStore(n,o):d.createObjectStore(n)};q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch(e){res(null)}})}
 function tx(store,mode,fn){return new Promise(res=>{if(!DB)return res(null);try{const t=DB.transaction(store,mode);const s=t.objectStore(store);const r=fn(s);t.oncomplete=()=>res(r&&r.result);t.onerror=()=>res(null)}catch(e){res(null)}})}
 const dbAll=s=>tx(s,'readonly',o=>o.getAll());
 const dbPut=(s,v,k)=>tx(s,'readwrite',o=>k===undefined?o.put(v):o.put(v,k));
@@ -252,7 +252,7 @@ function deserialize(d){
 }
 async function loadPx(m,pxBlobs){for(const n in pxBlobs){try{const img=await blobToImg(pxBlobs[n]);if(!m.px[n])m.px[n]=mk(m.w*CELL,m.h*CELL);m.px[n].getContext('2d').drawImage(img,0,0)}catch(e){}}}
 let saveT=null,saving=false;
-function dirty(){if(!M)return;M.changed=true;M.updated=Date.now();clearTimeout(saveT);saveT=setTimeout(saveAll,900);if(!SYNC.on)status('저장 대기…');miniDirty=true}
+function dirty(){if(!M)return;M.changed=true;M.sv=(M.sv||0)+1;M.mine=true;M.updated=Date.now();clearTimeout(saveT);saveT=setTimeout(saveAll,900);if(!SYNC.on)status('저장 대기…');miniDirty=true}
 async function saveAll(){
  if(saving){saveT=setTimeout(saveAll,500);return}saving=true;
  for(const m of MAPS){if(!m.changed)continue;m.changed=false;const px={};for(const n of pxLayers(m))px[n]=await cvToBlob(m.px[n]);await dbPut('maps',{name:m.name,data:serialize(m),px})}
@@ -611,12 +611,36 @@ function selAction(a){
 }
 function cloneClip(c){if(c.mode==='dot'){const k=mk(c.w,c.h);k.getContext('2d').drawImage(c.cv,0,0);return{...c,cv:k}}const n={mode:'cell',w:c.w,h:c.h,t:{},walk:c.walk?c.walk.slice():null,px:{}};for(const l in c.t)n.t[l]=c.t[l].slice();for(const p in c.px){const k=mk(c.px[p].width,c.px[p].height);k.getContext('2d').drawImage(c.px[p],0,0);n.px[p]=k}return n}
 function viewOrigin(mode){const px=Math.max(0,(-ox)/z+8),py=Math.max(0,(-oy)/z+8);return mode==='cell'?{x:Math.floor(px/CELL),y:Math.floor(py/CELL)}:{x:Math.floor(px),y:Math.floor(py)}}
+function scaleDown(src,w,h){let c=src,cw=src.width,ch=src.height;while(cw/2>=w&&ch/2>=h){const n=mk(Math.round(cw/2),Math.round(ch/2)),g=n.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(c,0,0,n.width,n.height);c=n;cw=n.width;ch=n.height}
+ const k=mk(w,h),g=k.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(c,0,0,w,h);return k}
+function dotify(k,ncol){const g=k.getContext('2d'),id=g.getImageData(0,0,k.width,k.height),d=id.data;const px=[];
+ for(let i=0;i<d.length;i+=4){if(d[i+3]<128){d[i+3]=0;continue}d[i+3]=255;px.push(i)}
+ if(px.length&&ncol){let C=[];const step=Math.max(1,Math.floor(px.length/ncol));for(let j=0;j<ncol&&j*step<px.length;j++){const i=px[j*step];C.push([d[i],d[i+1],d[i+2]])}
+  const as=new Int32Array(px.length);for(let it=0;it<6;it++){const S=C.map(()=>[0,0,0,0]);px.forEach((i,j)=>{let b=0,bd=1e9;for(let c=0;c<C.length;c++){const x=d[i]-C[c][0],y=d[i+1]-C[c][1],z2=d[i+2]-C[c][2],dd=x*x+y*y+z2*z2;if(dd<bd){bd=dd;b=c}}as[j]=b;const s=S[b];s[0]+=d[i];s[1]+=d[i+1];s[2]+=d[i+2];s[3]++});C=C.map((c,n)=>S[n][3]?[S[n][0]/S[n][3],S[n][1]/S[n][3],S[n][2]/S[n][3]]:c)}
+  px.forEach((i,j)=>{const c=C[as[j]];d[i]=Math.round(c[0]);d[i+1]=Math.round(c[1]);d[i+2]=Math.round(c[2])})}
+ g.putImageData(id,0,0);return k}
+let IMGOPT={fit:'keep',col:32};
 function pasteImage(blob){
+ const box=SEL?(SEL.mode==='cell'?{x:SEL.x*CELL,y:SEL.y*CELL,w:SEL.w*CELL,h:SEL.h*CELL}:{x:SEL.x,y:SEL.y,w:SEL.w,h:SEL.h}):null;
  const u=URL.createObjectURL(blob);const im=new Image();im.onload=()=>{URL.revokeObjectURL(u);
-  let w=im.width,h=im.height;const f=Math.min(1,M.w*CELL/w,M.h*CELL/h);w=Math.max(1,Math.round(w*f));h=Math.max(1,Math.round(h*f));
-  const k=mk(w,h),g=k.getContext('2d');g.imageSmoothingEnabled=f<1;g.drawImage(im,0,0,w,h);
-  if(FL)commitFL();if(isTL(AL)){AL='덧칠';renderLayers()}setTool('sel');setSelMode('dot');const v=viewOrigin('dot');FL={mode:'dot',x:v.x,y:v.y,clip:{mode:'dot',w,h,cv:k}};SEL=null;draw();
-  toast(f<1?'사진을 맵 크기에 맞게 줄여서 붙였어요. 끌어서 옮기고 Enter로 확정하세요.':`사진을 ${AL} 레이어에 붙였어요. 끌어서 옮기고 Enter로 확정하세요.`,4000)};im.src=u;
+  const put=(k,x,y,msg)=>{if(FL)commitFL();if(isTL(AL)){AL='덧칠';renderLayers()}setTool('sel');setSelMode('dot');FL={mode:'dot',x,y,clip:{mode:'dot',w:k.width,h:k.height,cv:k}};SEL=null;draw();toast(msg,4500)};
+  if(box&&box.w>1&&box.h>1){
+   const go=()=>{let w=box.w,h=box.h,x=box.x,y=box.y;if(IMGOPT.fit==='keep'){const f=Math.min(box.w/im.width,box.h/im.height);w=Math.max(1,Math.round(im.width*f));h=Math.max(1,Math.round(im.height*f));x=box.x+Math.floor((box.w-w)/2);y=box.y+Math.floor((box.h-h)/2)}
+    const sc=w<=im.width&&h<=im.height?scaleDown(im,w,h):(()=>{const k=mk(w,h),g=k.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(im,0,0,w,h);return k})();
+    dotify(sc,IMGOPT.col);put(sc,x,y,`고른 범위(${w}×${h} 도트)에 맞춰 도트로 바꿔 붙였어요. 끌어서 옮기고 Enter로 확정하세요.`)};
+   dialog(`<h3>범위에 맞춰 도트로 붙이기</h3><p class="hint">사진 ${im.width}×${im.height} → 범위 ${box.w}×${box.h} 도트</p>
+<label>모양 <select id="ioFit"><option value="keep">비율 유지 (범위 안에 가운데)</option><option value="fill">범위에 꽉 채우기 (늘림)</option></select></label>
+<label>색 수 <select id="ioCol"><option value="0">원래 색 그대로</option><option value="64">64색</option><option value="32">32색</option><option value="16">16색</option><option value="8">8색</option></select></label>
+<div class="row"><button class="main" id="ioGo">붙이기</button><button id="ioRaw">원래 크기로 붙이기</button><button data-close>취소</button></div>`,b=>{
+    b.querySelector('#ioFit').value=IMGOPT.fit;b.querySelector('#ioCol').value=String(IMGOPT.col);
+    b.querySelector('#ioGo').onclick=()=>{IMGOPT={fit:b.querySelector('#ioFit').value,col:+b.querySelector('#ioCol').value};closeDlg();go()};
+    b.querySelector('#ioRaw').onclick=()=>{closeDlg();raw()}});
+   return}
+  raw();
+  function raw(){let w=im.width,h=im.height;const f=Math.min(1,M.w*CELL/w,M.h*CELL/h);w=Math.max(1,Math.round(w*f));h=Math.max(1,Math.round(h*f));
+   const k=f<1?scaleDown(im,w,h):mk(w,h);if(f>=1)k.getContext('2d').drawImage(im,0,0);const v=box||viewOrigin('dot');
+   put(k,v.x,v.y,f<1?'사진을 맵 크기에 맞게 줄여서 붙였어요. 범위를 먼저 고르면 그 크기에 맞춰 도트로 붙여요.':`사진을 ${AL} 레이어에 붙였어요. 범위를 먼저 고르면 그 크기에 맞춰 도트로 붙여요.`)}
+ };im.src=u;
 }
 document.addEventListener('paste',e=>{const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;const it=[...(e.clipboardData?e.clipboardData.items:[])].find(i=>i.type.startsWith('image/'));e.preventDefault();if(it)pasteImage(it.getAsFile());else selAction('paste')});
 wrap.addEventListener('dragover',e=>e.preventDefault());
@@ -750,7 +774,7 @@ function resizeMap(m,w,h){
  m.doors=m.doors.filter(d=>d.x<w&&d.y<h);m.w=w;m.h=h;runtime(m);redrawTiles(m);
 }
 $('#mapDup').onclick=async()=>{const d=serialize(M);d.name=uniqueName(M.name+'_복사');d.doors=d.doors.map(x=>({...x,id:uid(),target:'',pair:''}));const m=deserialize(d);for(const n in M.px){m.px[n]=mk(m.w*CELL,m.h*CELL);m.px[n].getContext('2d').drawImage(M.px[n],0,0)}MAPS.push(m);m.changed=true;SYNC.pushFull(m);setMap(m);dirty();toast('복제했어요. 복제본의 문 연결은 비워 뒀어요.')};
-$('#mapDel').onclick=()=>{if(MAPS.length<2)return toast('맵이 하나뿐이라 지울 수 없어요.');ask(`"${M.name}" 맵을 사이트에서 지울까요? 게임 폴더의 파일은 그대로 남아요.`,'지우기',async()=>{const n=M.name;SYNC.removeMap(M);MAPS=MAPS.filter(m=>m!==M);await dbDel('maps',n);setMap(MAPS[0]);toast('지웠어요.')})};
+$('#mapDel').onclick=()=>{if(MAPS.length<2)return toast('맵이 하나뿐이라 지울 수 없어요.');ask(`"${M.name}" 맵을 사이트에서 지울까요? 게임 폴더의 파일은 그대로 남아요.`,'지우기',async()=>{await SNAP.take(M,'지우기 전').catch(()=>{});const n=M.name;SYNC.removeMap(M);MAPS=MAPS.filter(m=>m!==M);await dbDel('maps',n);setMap(MAPS[0]);toast('지웠어요.')})};
 $('#mapList').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){if(FL)commitFL();setMap(MAPS[+b.dataset.i])}});
 $('#mapSel').onchange=e=>{if(FL)commitFL();setMap(MAPS.find(m=>m.name===e.target.value))};
 
@@ -1050,7 +1074,7 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
   const g=m.px[l].getContext('2d');if(v){const img=await blobToImg(dataURLToBlob(v));g.clearRect(cx*CH,cy*CH,CH,CH);g.drawImage(img,cx*CH,cy*CH)}else g.clearRect(cx*CH,cy*CH,CH,CH);
   this.touched(m);
  },
- touched(m){if(m===M){miniDirty=true;draw()}},
+ touched(m){m.sv=(m.sv||0)+1;if(m===M){miniDirty=true;draw()}},
  listenMap(m){
   if(this.subs[m.id])return;const base='maps/'+m.id,un=[];
   const on=(path,fn)=>{const rf=this.r(base+'/'+path);un.push(FB.onChildAdded(rf,s=>fn(s.key,s.val())),FB.onChildChanged(rf,s=>fn(s.key,s.val())),FB.onChildRemoved(rf,s=>fn(s.key,null)))};
@@ -1168,7 +1192,46 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
   b.querySelector('#nmOk').onclick=()=>{const n=b.querySelector('#nmIn').value.trim();if(n)this.name=n;try{localStorage.setItem('mbe-name',this.name);localStorage.setItem('mbe-color',this.color)}catch(e){}this.last='';this.pres();this.stat();closeDlg()}})}
 };
 
-window.MBE={SYNC,get M(){return M},get MAPS(){return MAPS},bgTscn,starterTscn,filesFor,checks,get TEST(){return TEST},get z(){return z},get ox(){return ox},get oy(){return oy},pairDoors,setMap,newMapObj,importFiles,undo,selAction,setTool,get SEL(){return SEL},set SEL(v){SEL=v},get FL(){return FL}};
+/* ---------- 기록(스냅샷) ---------- */
+const SNAP={
+ every:10*60*1000,keepLocal:60,keepOnline:30,
+ async take(m,why){
+  const json=await exportJSON(m);const at=Date.now();
+  await dbPut('snaps',{k:m.id+'|'+at,mapId:m.id,name:m.name,at,why:why||'자동',json});
+  const mine=(await dbAll('snaps')||[]).filter(x=>x.mapId===m.id).sort((a,b)=>a.at-b.at);
+  for(const x of mine.slice(0,Math.max(0,mine.length-this.keepLocal)))await dbDel('snaps',x.k);
+  if(SYNC.on&&(m.mine||why)){
+   try{await FB.set(SYNC.r('snaps/'+m.id+'/'+at),{json,by:SYNC.name,why:why||'자동',name:m.name});await FB.set(SYNC.r('snapIndex/'+m.id+'/'+at),{by:SYNC.name,why:why||'자동'});
+    const idx=(await FB.get(SYNC.r('snapIndex/'+m.id))).val()||{};const ks=Object.keys(idx).sort();for(const k of ks.slice(0,Math.max(0,ks.length-this.keepOnline))){FB.remove(SYNC.r('snaps/'+m.id+'/'+k));FB.remove(SYNC.r('snapIndex/'+m.id+'/'+k))}
+   }catch(e){console.warn('online snapshot failed',e)}
+  }
+  m.snapSv=m.sv;m.snapAt=at;m.mine=false;
+ },
+ tick(){const t=Date.now();for(const m of MAPS){if(!m.sv||m.snapSv===m.sv)continue;if(!m.snapAt){m.snapAt=t;m.snapSv0=m.sv;continue}if(t-m.snapAt>=this.every)this.take(m).catch(()=>{})}},
+ fmt(at){const d=new Date(at);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`},
+ async dialog(){
+  const m=M;const local=(await dbAll('snaps')||[]).filter(x=>x.mapId===m.id).sort((a,b)=>b.at-a.at);
+  let online=[];if(SYNC.on){try{const v=(await FB.get(SYNC.r('snapIndex/'+m.id))).val()||{};online=Object.entries(v).map(([k,x])=>({at:+k,...x})).sort((a,b)=>b.at-a.at)}catch(e){}}
+  const row=(x,src)=>`<label style="justify-content:flex-start;gap:8px"><input type="radio" name="sn" value="${src}|${x.k||x.at}"> ${this.fmt(x.at)} <span class="hint">${esc(x.why||'자동')}${x.by?' · '+esc(x.by):''}</span></label>`;
+  dialog(`<h3>"${esc(m.name)}" 기록·되살리기</h3>
+<p class="hint">바뀐 맵은 10분마다 자동으로 기록돼요(온라인 30개, 이 브라우저 60개). 되살리면 그 전에 지금 상태도 한 번 기록해 둬서 되돌릴 수 있어요. 같이 편집 중인 사람에게도 되살린 모습이 바로 보여요.</p>
+<div class="row"><button id="snNow">지금 기록하기</button></div>
+<h3 style="font-size:14px;margin-top:12px">온라인 기록 (같이 쓰는 사람 모두)</h3><div id="fileList">${online.length?online.map(x=>row(x,'on')).join(''):'<span class="hint">아직 없어요.</span>'}</div>
+<h3 style="font-size:14px;margin-top:12px">이 브라우저 기록</h3><div id="fileList">${local.length?local.map(x=>row(x,'lo')).join(''):'<span class="hint">아직 없어요.</span>'}</div>
+<div class="row"><button class="main" id="snGo">고른 기록으로 되살리기</button><button data-close>닫기</button></div>`,b=>{
+   b.querySelector('#snNow').onclick=async()=>{await this.take(m,'직접 기록');closeDlg();toast('지금 상태를 기록했어요.')};
+   b.querySelector('#snGo').onclick=async()=>{const v=(b.querySelector('[name=sn]:checked')||{}).value;if(!v)return toast('되살릴 기록을 고르세요.');const [src,key]=v.split('|');
+    let json=null;if(src==='lo')json=(local.find(x=>String(x.k)===v.slice(3))||{}).json;else{try{json=((await FB.get(SYNC.r('snaps/'+m.id+'/'+key))).val()||{}).json}catch(e){}}
+    if(!json)return toast('그 기록을 못 읽었어요.');
+    await this.take(m,'되살리기 전');
+    const d=JSON.parse(json);d.id=m.id;d.name=m.name;const nm=await fromJSON(d);nm.id=m.id;
+    const i=MAPS.indexOf(m);MAPS[i]=nm;nm.changed=true;if(SYNC.on){SYNC.unlisten(m.id);await SYNC.pushFull(nm)}setMap(nm,true);dirty();closeDlg();toast(`${this.fmt(src==='lo'?+v.split('|').pop():+key)} 기록으로 되살렸어요.`,4000)};
+  });
+ }
+};
+setInterval(()=>SNAP.tick(),60000);
+$('#mapSnap').onclick=()=>SNAP.dialog();
+window.MBE={SYNC,SNAP,get M(){return M},get MAPS(){return MAPS},bgTscn,starterTscn,filesFor,checks,get TEST(){return TEST},get z(){return z},get ox(){return ox},get oy(){return oy},pairDoors,setMap,newMapObj,importFiles,undo,selAction,setTool,get SEL(){return SEL},set SEL(v){SEL=v},get FL(){return FL}};
 /* ---------- start ---------- */
 (async()=>{
  DB=await idb();
