@@ -47,7 +47,8 @@ aside h2 .grow{flex:1}
 .lay .eye{min-height:26px;width:34px;padding:0;font-size:11px}
 .lay .k{font-size:11px;opacity:.6;margin-left:auto}
 #palWrap{max-height:340px;overflow:auto;background:repeating-conic-gradient(#8884 0 25%,#0000 0 50%) 0 0/16px 16px;border:1px solid var(--line);border-radius:6px}
-#pal{display:block;image-rendering:pixelated;cursor:pointer}
+#pal{display:block;image-rendering:pixelated;cursor:pointer;touch-action:none}
+*{-webkit-tap-highlight-color:transparent}canvas,button,#tools,#mbar,aside h2{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #mini{image-rendering:pixelated;background:#000;cursor:pointer;display:block;max-width:100%;max-height:100%}
 #miniBox{position:absolute;right:8px;top:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 16px #0004;display:flex;flex-direction:column;z-index:3;max-width:calc(100% - 16px)}
 #miniHead{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;font-weight:700;font-size:13px;border-bottom:1px solid var(--line)}#miniHead button{min-height:28px;font-size:12px}#miniPin{margin-left:auto}
@@ -524,7 +525,12 @@ function drawPal(){
 }
 const pal=$('#pal');
 function palCell(e){const r=pal.getBoundingClientRect(),k=palS();const s=SH[curSheet];return{x:Math.max(0,Math.min(s.cols-1,Math.floor((e.clientX-r.left)/(CELL*k)))),y:Math.max(0,Math.min(s.rows-1,Math.floor((e.clientY-r.top)/(CELL*k))))}}
-pal.addEventListener('pointerdown',e=>{if(!SH[curSheet])return;pal.setPointerCapture(e.pointerId);const p=palCell(e);palSel={a:p};stamp={key:curSheet,x:p.x,y:p.y,w:1,h:1};drawPal()});
+const PT2=new Map();let palScroll=null,palSave=null;
+pal.addEventListener('contextmenu',e=>e.preventDefault());
+pal.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){PT2.set(e.pointerId,{x:e.clientX,y:e.clientY});if(PT2.size>=2){if(palSel&&palSave){stamp=palSave;palSel=null;drawPal()}const w=$('#palWrap'),v=[...PT2.values()];palScroll={x:(v[0].x+v[1].x)/2,y:(v[0].y+v[1].y)/2,sl:w.scrollLeft,st:w.scrollTop};return}}palSave=stamp;},true);
+pal.addEventListener('pointermove',e=>{if(!PT2.has(e.pointerId))return;PT2.set(e.pointerId,{x:e.clientX,y:e.clientY});if(palScroll&&PT2.size>=2){const v=[...PT2.values()],w=$('#palWrap');w.scrollLeft=palScroll.sl-((v[0].x+v[1].x)/2-palScroll.x);w.scrollTop=palScroll.st-((v[0].y+v[1].y)/2-palScroll.y);e.stopImmediatePropagation()}},true);
+const palUp=e=>{PT2.delete(e.pointerId);if(palScroll){if(!PT2.size)palScroll=null;e.stopImmediatePropagation()}};pal.addEventListener('pointerup',palUp,true);pal.addEventListener('pointercancel',palUp,true);
+pal.addEventListener('pointerdown',e=>{if(palScroll||!SH[curSheet])return;pal.setPointerCapture(e.pointerId);const p=palCell(e);palSel={a:p};stamp={key:curSheet,x:p.x,y:p.y,w:1,h:1};drawPal()});
 pal.addEventListener('pointermove',e=>{if(!palSel)return;const p=palCell(e),a=palSel.a;stamp={key:curSheet,x:Math.min(a.x,p.x),y:Math.min(a.y,p.y),w:Math.abs(a.x-p.x)+1,h:Math.abs(a.y-p.y)+1};drawPal()});
 pal.addEventListener('pointerup',()=>{if(!palSel)return;palSel=null;const L=SH[curSheet].layer;if(L)AL=L;else if(!isTL(AL))AL='Floor deco';setTool('tile');renderLayers()});
 $('#sheetSel').onchange=e=>{curSheet=e.target.value;drawPal()};
