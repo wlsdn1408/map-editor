@@ -868,7 +868,7 @@ ${m?`<label>게임 안 위치 (문 연결용) <input type="text" id="fFolder" va
 <label>종류 <select id="fKind">${['방','복도','길'].map(k=>`<option${m&&m.kind===k?' selected':''}>${k}</option>`).join('')}</select></label>
 <label>가로 칸 <input type="number" id="fW" min="2" max="200" value="${m?m.w:20}"></label>
 <label>세로 칸 <input type="number" id="fH" min="2" max="200" value="${m?m.h:15}"></label>
-${m?'<div class="hint">크기를 줄이면 오른쪽·아래쪽이 잘려요. 크기를 바꾸면 되돌리기 기록이 지워져요.</div>':'<div class="hint">게임 화면은 20×15칸(640×480)이에요.</div>'}
+${m?'<div class="hint">크기를 줄이면 오른쪽·아래쪽이 잘려요. 크기를 바꾸면 되돌리기 기록이 지워져요.</div>':''}
 <div class="row"><button class="main" id="fOk">${esc(okText)}</button><button data-close>취소</button></div>`,b=>{
   b.querySelector('#fOk').onclick=()=>{const name=b.querySelector('#fName').value.trim().replace(/[\\/:*?"<>|]/g,'_');if(!name)return toast('이름을 적어 주세요.');
    if(MAPS.some(x=>x.name===name&&x!==m))return toast('같은 이름의 맵이 이미 있어요.');
