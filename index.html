@@ -138,7 +138,6 @@ aside{right:0;transform:translateX(105%)}aside.open{transform:none}
 <button id="selMode" hidden>칸 단위</button></div>
 
 <div class="tgl">화면·되돌리기</div><div class="tg">
-<button data-t="hand" title="화면 옮기기 (H, 스페이스 누른 채 끌기)"><b>✥</b>손</button>
 <button id="fitB" title="화면 맞추기 (0)"><b>⤢</b>맞추기</button>
 <button id="undoB" title="되돌리기 (Ctrl+Z)"><b>↶</b>되돌리기</button>
 <button id="redoB" title="다시 하기 (Ctrl+Shift+Z)"><b>↷</b>다시</button></div>
@@ -452,13 +451,13 @@ function renderOpts(){
  $('#optTitle').textContent=tn+' · '+(isTL(AL)?TL.find(l=>l.id===AL).n+' 레이어':AL+' 레이어');
  
  if(['pen','erase','fill'].includes(tool)&&!isTL(AL)||tool==='pen'){
-  h+=`<div class="row"><input type="color" id="colIn" value="${COL}" aria-label="색"><span>굵기</span><input type="number" id="bsIn" min="1" max="32" value="${BS}"><span class="hint">[ ] 키로 조절</span></div><div id="colors">${RECENT.map(c=>`<i style="background:${c}" data-c="${c}" title="${c}"></i>`).join('')}</div><div class="hint" style="margin-top:6px">도트는 덧칠이나 상황 레이어에 그려져요. 오른쪽 클릭은 지우기.</div>`;
+  h+=`<div class="row"><input type="color" id="colIn" value="${COL}" aria-label="색"><span>굵기</span><input type="number" id="bsIn" min="1" max="32" value="${BS}"><span class="hint">[ ] 키로 조절</span></div><div id="colors">${RECENT.map(c=>`<i style="background:${c}" data-c="${c}" title="${c}"></i>`).join('')}</div><div class="hint" style="margin-top:6px">도트는 덧칠이나 상황 레이어에 그려져요.</div>`;
  }
  if(tool==='sel')h+=`<div class="hint">${selMode==='cell'?'맵 편집: 칸 단위로 골라요. 보이는 레이어 전부(타일·도트·이동칸)를 같이 다루고, 끌어서 옮기면 문도 따라가요.':'도트 편집: 점 단위로 골라요. 붙이면 지금 도트 레이어에 들어가요.'} 선택 안을 끌면 옮겨져요.</div><div class="row"><button data-a="copy">복사</button><button data-a="cut">잘라내기</button><button data-a="paste">붙여넣기</button><button data-a="flip">좌우반전</button><button data-a="flipv">상하반전</button><button data-a="del">지우기</button><button data-a="done">확정</button></div><div class="row"><button id="imgB">사진 붙여넣기 (Ctrl+V, 끌어놓기)</button><input type="file" id="imgIn" accept="image/*" hidden></div>`;
- if(tool==='walk')h+=`<div class="hint">왼쪽으로 끌면 이동칸 추가, 오른쪽 클릭(또는 Shift)으로 빼기. 초록 칸 위로만 걸을 수 있어요.</div><div class="row"><button id="walkAuto">바닥 타일 있는 칸을 전부 이동칸으로</button><button id="walkClear">이동칸 모두 지우기</button></div>`;
+ if(tool==='walk')h+=`<div class="hint">끌면 이동칸 추가, Shift를 누른 채 끌면 빼기. 초록 칸 위로만 걸을 수 있어요.</div><div class="row"><button id="walkAuto">바닥 타일 있는 칸을 전부 이동칸으로</button><button id="walkClear">이동칸 모두 지우기</button></div>`;
  if(tool==='door'){
   const d=M.doors.find(d=>d.id===DSEL);
-  if(!d)h+=`<div class="hint">칸을 누르면 문을 놓아요. 문을 끌면 옮겨지고, 오른쪽 클릭으로 지워요. 이동칸 위(바닥)에 두면 그 칸에서 문 방향키를 잠깐 누를 때, 벽 칸에 두면 그 벽 쪽으로 방향키를 잠깐 누를 때 넘어가요.</div>`;
+  if(!d)h+=`<div class="hint">칸을 누르면 문을 놓아요. 문을 끌면 옮겨져요. 문이 있는 칸을 누르면 지우거나 하나 더 놓을 수 있어요. 이동칸 위(바닥)에 두면 그 칸에서 문 방향키를 잠깐 누를 때, 벽 칸에 두면 그 벽 쪽으로 방향키를 잠깐 누를 때 넘어가요.</div>`;
   else{
    const tm=MAPS.find(m=>m.name===d.target);const pd=tm&&tm.doors.find(x=>x.id===d.pair);
    h+=`<label class="row">이름 <input type="text" id="dName" value="${esc(d.name)}" style="flex:1"></label>
@@ -543,10 +542,10 @@ function doorDialog(x,y){const ds=M.doors.filter(d=>d.x===x&&d.y===y);const FN=[
 function freeDoorName(m,base,selfId){let n=base,i=2;while(m.doors.some(d=>d.name===n&&d.id!==selfId))n=base+'_'+i++;return n}
 function defaultFace(m,x,y){if(y===0)return 0;if(y===m.h-1)return 1;if(x===0)return 2;if(x===m.w-1)return 3;for(let k=0;k<4;k++){const nx=x+DX[k],ny=y+DY[k];if(!inMap(m,nx,ny)||!m.walk[I(m,nx,ny)])if(m.walk[I(m,x,y)])return k}return 0}
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-cv.addEventListener('pointerdown',e=>{
- if(!M||TEST)return;cv.setPointerCapture(e.pointerId);const p=toMap(e);hover=p;
+function onDown(e){
+ if(!M||TEST)return;try{cv.setPointerCapture(e.pointerId)}catch(_){}const p=toMap(e);hover=p;
  const right=e.button===2;
- if(e.button===1||spaceDown||tool==='hand'){stroke={pan:true,sx:e.clientX,sy:e.clientY,ox,oy};return}
+ if(e.button===1||e.button===2||spaceDown||tool==='hand'){stroke={pan:true,sx:e.clientX,sy:e.clientY,ox,oy};return}
  if(e.altKey||tool==='pick'){pick(p);return}
  stroke={tool,right,last:p,start:p};
  if(PP&&tool==='door'){if(!inMap(M,p.cx,p.cy))return;const from=PP.from,fd=from.doors.find(d=>d.id===PP.id),tm=M;let d=doorAt(tm,p.cx,p.cy);begin();if(!d){d={id:uid(),name:'문_'+from.name,x:p.cx,y:p.cy,face:defaultFace(tm,p.cx,p.cy),arrive:0,target:'',pair:''};tm.doors.push(d)}end();
@@ -564,7 +563,9 @@ cv.addEventListener('pointerdown',e=>{
   case 'sel':selDown(p,e);break;
  }
  draw();
-});
+}
+cv.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;onDown(e)});
+
 cv.addEventListener('pointermove',e=>{
  if(!M)return;const p=toMap(e);SYNC.cursor(p);const ch=!hover||hover.cx!==p.cx||hover.cy!==p.cy||hover.ix!==p.ix||hover.iy!==p.iy;hover=p;
  if(stroke&&stroke.pan){ox=stroke.ox+e.clientX-stroke.sx;oy=stroke.oy+e.clientY-stroke.sy;draw();return}
@@ -1045,7 +1046,7 @@ async function saveFile(name,blob,msg){
 
 /* ---------- keys ---------- */
 function help(){dialog(`<h3>단축키</h3><div class="keys">
-${[['B','타일 깔기'],['P','연필 (도트)'],['E','지우개'],['G','채우기'],['I / Alt+클릭','스포이트'],['M','범위 선택'],['W','이동칸 칠하기'],['D','문 놓기'],['H / 스페이스+끌기 / 휠 클릭','화면 옮기기'],['휠, + / -','확대 / 축소'],['0','화면 맞추기'],['Ctrl+Z / Ctrl+Shift+Z, Ctrl+Y','되돌리기 / 다시'],['Ctrl+C / X / V','복사 / 잘라내기 / 붙여넣기 (사진도 Ctrl+V)'],['F / Shift+F','좌우 / 상하 반전'],['Enter / Esc','확정 / 취소'],['Delete','선택한 곳이나 문 지우기'],['[ / ]','붓 굵기'],['Ctrl+A','맵 전체 선택'],['1 / 2 / 3','이동칸 / 문 / 격자 보이기'],['T','걸어 보기 (방향키·WASD, Esc로 끝)'],['Ctrl+S','지금 저장'],['Ctrl+E','내보내기'],['/','채팅 쓰기 (같이 편집 중)'],['?','이 창']].map(([k,v])=>`<kbd>${k}</kbd><span>${v}</span>`).join('')}
+${[['B','타일 깔기'],['P','연필 (도트)'],['E','지우개'],['G','채우기'],['I / Alt+클릭','스포이트'],['M','범위 선택'],['W','이동칸 칠하기'],['D','문 놓기'],['오른쪽 클릭+끌기 / 스페이스+끌기','화면 옮기기'],['휠, + / -','확대 / 축소'],['0','화면 맞추기'],['Ctrl+Z / Ctrl+Shift+Z, Ctrl+Y','되돌리기 / 다시'],['Ctrl+C / X / V','복사 / 잘라내기 / 붙여넣기 (사진도 Ctrl+V)'],['F / Shift+F','좌우 / 상하 반전'],['Enter / Esc','확정 / 취소'],['Delete','선택한 곳이나 문 지우기'],['[ / ]','붓 굵기'],['Ctrl+A','맵 전체 선택'],['1 / 2 / 3','이동칸 / 문 / 격자 보이기'],['T','걸어 보기 (방향키·WASD, Esc로 끝)'],['Ctrl+S','지금 저장'],['Ctrl+E','내보내기'],['/','채팅 쓰기 (같이 편집 중)'],['?','이 창']].map(([k,v])=>`<kbd>${k}</kbd><span>${v}</span>`).join('')}
 </div><div class="row"><button data-close class="main">닫기</button></div>`)}
 $('#btnHelp').onclick=help;$('#btnName').onclick=()=>SYNC.askName();
 document.addEventListener('keydown',e=>{
@@ -1107,15 +1108,15 @@ function updateCur(){const cb=document.getElementById('curBox');if(!cb||!M)retur
  else{g.fillStyle=COL;g.fillRect(4,4,24,24);sp.textContent=`색\n굵기 ${BS}`}sp.style.whiteSpace='pre'}
 MOB.addEventListener('change',placeTools);placeTools();
 /* 두 손가락: 확대·이동 */
-const PTS=new Map();let pinch=null;
-cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;PTS.set(e.pointerId,{x:e.clientX,y:e.clientY});
+const PTS=new Map();let pinch=null,pend=null;const fire=()=>{if(!pend)return;const ev=pend.e;clearTimeout(pend.t);pend=null;if(!pinch)onDown(ev)};
+cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;PTS.set(e.pointerId,{x:e.clientX,y:e.clientY});if(PTS.size===1){pend={e,t:setTimeout(fire,120)};return}if(pend){clearTimeout(pend.t);pend=null}
  if(PTS.size===2){if(stroke&&!stroke.pan){const s=stroke;stroke=null;if(s.tool==='sel'){SEL=null}else if(ACT){end();undo()}}stroke=null;
   const [a,b]=[...PTS.values()];const r=cv.getBoundingClientRect();pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,mx:(a.x+b.x)/2-r.left,my:(a.y+b.y)/2-r.top,z,ox,oy}}if(PTS.size>=2)e.stopImmediatePropagation()},true);
-cv.addEventListener('pointermove',e=>{if(!PTS.has(e.pointerId))return;PTS.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!pinch||PTS.size<2)return;e.stopImmediatePropagation();
+cv.addEventListener('pointermove',e=>{if(!PTS.has(e.pointerId))return;if(pend&&PTS.size===1){const p0=pend.e;if(Math.hypot(e.clientX-p0.clientX,e.clientY-p0.clientY)<6){e.stopImmediatePropagation();return}fire()}PTS.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!pinch||PTS.size<2)return;e.stopImmediatePropagation();
  const [a,b]=[...PTS.values()];const r=cv.getBoundingClientRect();const d=Math.hypot(a.x-b.x,a.y-b.y)||1,mx=(a.x+b.x)/2-r.left,my=(a.y+b.y)/2-r.top;
  const nz=Math.max(.25,Math.min(12,pinch.z*d/pinch.d));ox=mx-(pinch.mx-pinch.ox)*nz/pinch.z;oy=my-(pinch.my-pinch.oy)*nz/pinch.z;z=nz;draw()},true);
-const ptUp=e=>{PTS.delete(e.pointerId);if(pinch&&PTS.size<2){pinch=null;stroke=null;if(PTS.size===1)PTS.clear()}};
-cv.addEventListener('pointerup',e=>{const was=!!pinch||PTS.size>1;ptUp(e);if(was)e.stopImmediatePropagation()},true);cv.addEventListener('pointercancel',ptUp,true);
+const ptUp=e=>{PTS.delete(e.pointerId);if(e.type==='pointercancel'&&pend){clearTimeout(pend.t);pend=null}if(pinch&&PTS.size<2){pinch=null;stroke=null;if(PTS.size===1)PTS.clear()}};
+cv.addEventListener('pointerup',e=>{if(pend&&PTS.size===1)fire();const was=!!pinch||PTS.size>1;ptUp(e);if(was)e.stopImmediatePropagation()},true);cv.addEventListener('pointercancel',ptUp,true);
 new ResizeObserver(()=>{resize();drawPal()}).observe(wrap);
 window.addEventListener('beforeunload',e=>{if(SYNC.on&&(SYNC.pending||SYNC.failed)){e.preventDefault();e.returnValue=''}});
 
