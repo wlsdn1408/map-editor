@@ -82,15 +82,15 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 #sideBtn,#toolsBtn,#landBtn{display:none}
 #mbar{display:none}
 @media(max-width:900px){
-header{padding:4px 6px;gap:4px}header h1{display:none}header button{min-height:32px;padding:0 8px;font-size:12px}#who{display:none}
+header{padding:4px 6px;gap:4px}header h1{display:none}#btnHelp{display:none}#hud{max-width:calc(100% - 200px)}header button{min-height:32px;padding:0 8px;font-size:12px}#who{display:none}
 #body{display:flex;flex-direction:column}#wrap{flex:1;min-height:0}
 #tools,aside{position:fixed;top:0;bottom:0;z-index:15;width:min(320px,86vw);transition:transform .2s;box-shadow:0 0 24px #0006;overflow:auto}
 #tools{left:0;transform:translateX(-105%)}#tools.open{transform:none}
 aside{right:0;transform:translateX(105%)}aside.open{transform:none}
 #sideBtn,#toolsBtn,#landBtn{display:inline-block}
-#mbar{display:flex;gap:6px;overflow-x:auto;padding:6px;border-top:1px solid var(--line);background:var(--panel);align-items:stretch;flex:0 0 auto}
+#mbar{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 6px;padding:4px 6px;border-top:1px solid var(--line);background:var(--panel);align-items:stretch;flex:0 0 auto}
 #mbar .tg{display:flex;gap:4px;padding-right:6px;border-right:1px solid var(--line)}#mbar .tg:last-child{border-right:0}#mbar [hidden]{display:none}#mbar .tgl{display:none}#mbar .grp{display:flex;gap:4px;padding-right:6px;border-right:1px solid var(--line)}#mbar .grp:last-child{border-right:0}
-#mbar button{min-width:52px;min-height:48px;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 4px}#mbar button b{font-size:16px}
+#mbar>*,#mbar button{flex-shrink:0}#mbar button{min-width:50px;min-height:42px;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 4px}#mbar button b{font-size:16px}
 #mbar #modeSw{display:flex;flex-direction:column;gap:3px;margin:0}#mbar #modeSw button{min-height:22px;font-size:11px;min-width:64px}
 #miniBox:not(.full){transform:scale(.75);transform-origin:top right}
 #chat{max-height:40%;width:min(260px,calc(100% - 16px))}
