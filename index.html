@@ -977,6 +977,7 @@ ${r.length?`<p style="color:#e5484d">검사에서 고칠 것 ${r.length}개가 �
 }
 async function saveFile(name,blob,msg){
  if(downloads){try{await downloads.save({filename:name,data:blob});msg(`${name}을(를) 받았어요. 게임 폴더(new-game)에 그대로 풀면 돼요.`)}catch(e){msg(e&&e.code==='declined'?'받기를 취소했어요.':'받기가 막혔어요: '+(e.message||e.code||e))}return}
+ if(window.showSaveFilePicker){try{const ext=name.split('.').pop();const h=await showSaveFilePicker({suggestedName:name,startIn:'downloads',types:[{description:ext,accept:{[ext==='zip'?'application/zip':'application/json']:['.'+ext]}}]});const w=await h.createWritable();await w.write(blob);await w.close();msg(`${h.name}을(를) 저장했어요. 게임 폴더(new-game)에 그대로 풀면 돼요.`);return}catch(e){if(e&&e.name==='AbortError'){msg('저장을 취소했어요.');return}}}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);msg(`${name}을(를) 받았어요. 게임 폴더(new-game)에 그대로 풀면 돼요.`);
 }
 
