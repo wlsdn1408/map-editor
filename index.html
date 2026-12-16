@@ -87,7 +87,7 @@ header{padding:4px 6px;gap:4px}header h1{display:none}#btnHelp{display:none}#hud
 #tools,aside{position:fixed;top:0;bottom:0;z-index:15;width:min(320px,86vw);transition:transform .2s;box-shadow:0 0 24px #0006;overflow:auto}
 #tools{left:0;transform:translateX(-105%)}#tools.open{transform:none}
 aside{right:0;transform:translateX(105%)}aside.open{transform:none}
-#sideBtn,#toolsBtn,#landBtn{display:inline-block}
+#sideBtn,#toolsBtn{display:inline-block}
 #mbar{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 6px;padding:4px 6px;border-top:1px solid var(--line);background:var(--panel);align-items:stretch;flex:0 0 auto}
 #mbar .tg{display:flex;gap:4px;padding-right:6px;border-right:1px solid var(--line)}#mbar .tg:last-child{border-right:0}#mbar [hidden]{display:none}#mbar .tgl{display:none}#mbar .grp{display:flex;gap:4px;padding-right:6px;border-right:1px solid var(--line)}#mbar .grp:last-child{border-right:0}
 #mbar>*,#mbar button{flex-shrink:0}#mbar button{min-width:50px;min-height:42px;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 4px}#mbar button b{font-size:16px}
@@ -118,7 +118,7 @@ aside{right:0;transform:translateX(105%)}aside.open{transform:none}
 <button id="btnTest" title="T">걸어 보기</button>
 <button id="btnExport" class="main" title="Ctrl+E">현재 맵 다운로드</button>
 <button id="btnName" hidden>내 이름</button><button id="btnHelp" title="?">단축키</button>
-<button id="toolsBtn">☰ 맵</button><button id="sideBtn">패널 ☰</button><button id="landBtn" title="가로 화면으로 크게 보기">가로로</button>
+<button id="toolsBtn">☰ 맵</button><button id="sideBtn">패널 ☰</button>
 </header>
 <div id="body">
 <nav id="tools" aria-label="도구">
@@ -1079,7 +1079,6 @@ const MOB=matchMedia('(max-width:900px)');
 function drawer(which){const t=$('#tools'),a=$('#side');if(which==='tools'){a.classList.remove('open');t.classList.toggle('open')}else if(which==='side'){t.classList.remove('open');a.classList.toggle('open')}else{t.classList.remove('open');a.classList.remove('open')}$('#scrim').hidden=!(MOB.matches&&(t.classList.contains('open')||a.classList.contains('open')))}
 $('#sideBtn').onclick=()=>drawer('side');$('#toolsBtn').onclick=()=>drawer('tools');$('#scrim').onclick=()=>drawer(null);
 $('#tmaps').addEventListener('click',()=>{if(MOB.matches)setTimeout(()=>drawer(null),50)});
-$('#landBtn').onclick=async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape');$('#landBtn').textContent='세로로'}catch(e){if(document.fullscreenElement&&$('#landBtn').textContent==='세로로'){try{screen.orientation.unlock()}catch(_){}document.exitFullscreen();$('#landBtn').textContent='가로로';return}toast('이 폰에서는 화면을 직접 돌려 주세요. (아이폰은 자동 회전을 켜고 가로로 돌리면 돼요)',5000)}};
 function placeTools(){const bar=$('#mbar'),nav=$('#tools');const parts=[$('#modeSw'),...nav.querySelectorAll('.tgl:not(.mp)'),...nav.querySelectorAll('.tg')];
  if(MOB.matches){if(bar.childElementCount)return;bar.appendChild($('#modeSw'));nav.querySelectorAll('.tg').forEach(g=>{const w=document.createElement('div');w.className='grp';g.before(w);w.dataset.home='1';bar.appendChild(g);g.__ph=w})}
  else{if(!bar.childElementCount)return;nav.prepend($('#modeSw'));bar.querySelectorAll('.tg').forEach(g=>{if(g.__ph){g.__ph.replaceWith(g)}});bar.innerHTML='';drawer(null)}
