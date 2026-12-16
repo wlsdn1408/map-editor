@@ -987,13 +987,14 @@ $('#undoB').onclick=undo;$('#redoB').onclick=redo;$('#fitB').onclick=fit;
 $('#btnTest').onclick=()=>TEST?stopTest():startTest();
 $('#sideBtn').onclick=()=>$('#side').classList.toggle('open');
 new ResizeObserver(()=>{resize();drawPal()}).observe(wrap);
+window.addEventListener('beforeunload',e=>{if(SYNC.on&&(SYNC.pending||SYNC.failed)){e.preventDefault();e.returnValue=''}});
 
 /* ---------- 같이 편집 (Firebase) ---------- */
 const FBCFG={apiKey:"AIzaSyDqzhamUe-qLj4pnACwdogrAoacUKdC7R0",authDomain:"realtime-map-making.firebaseapp.com",databaseURL:"https://realtime-map-making-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"realtime-map-making",storageBucket:"realtime-map-making.firebasestorage.app",messagingSenderId:"111654599637",appId:"1:111654599637:web:c4bff329d16ac2f90cdb5c"};
 const PCOL=['#ff4f00','#2f80ed','#27ae60','#bb6bd9','#f2c94c','#eb5757','#56ccf2','#f2994a'];
 const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),subs:{},importedQ:[],online:{},folder:{},
  dots(m){if(!this.on)return'';const o=Object.values(this.others).filter(p=>p.m===m.id);return o.map(p=>`<i title="${esc(p.n)}" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${esc(p.c)};margin-left:4px"></i>`).join('')},
- stat(){if(!this.on)return;const n=Object.keys(this.others).length;status(`같이 편집 연결됨 · ${now()} 저장`);$('#who').textContent=n?`지금 ${n+1}명 (${[this.name,...Object.values(this.others).map(p=>p.n)].join(', ')})`:'지금 나 혼자'},
+ stat(){if(!this.on)return;const n=Object.keys(this.others).length;const st=$('#stat');st.style.color=this.failed?'#e5484d':'';status(this.failed?'저장 실패 · 다시 시도하는 중 (창을 닫지 마세요)':this.pending?'저장 중…':`같이 편집 · 모두 저장됨${this.lastOk?' ('+this.lastOk+')':''}`);$('#who').textContent=n?`지금 ${n+1}명 (${[this.name,...Object.values(this.others).map(p=>p.n)].join(', ')})`:'지금 나 혼자'},
  r(p){return FB.ref(this.db,p)},
  cellKey(l,x,y){return(l==='w'?'w':TL.findIndex(t=>t.id===l))+'_'+x+'_'+y},
  async chunkURL(c,cx,cy){const k=mk(CH,CH),g=k.getContext('2d');g.drawImage(c,cx*CH,cy*CH,CH,CH,0,0,CH,CH);const d=g.getImageData(0,0,CH,CH).data;let ink=false;for(let i=3;i<d.length;i+=4)if(d[i]){ink=true;break}return ink?k.toDataURL('image/png'):null},
@@ -1003,12 +1004,22 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
   for(const [x,y,b,a] of r.w){const key=this.cellKey('w',x,y),v=(k?a:b)?1:null;u[base+'/c/'+key]=v;this.lp.set(m.id+'/c/'+key,v)}
   for(const [id,b,a] of r.d){const v=k?a:b;u[base+'/d/'+id]=v?this.door(v):null}
   for(const [l,cx,cy] of r.c){const key=l+'~'+cx+'_'+cy;const v=await this.chunkURL(m.px[l],cx,cy);u[base+'/p/'+key]=v;this.lp.set(m.id+'/p/'+key,v)}
-  if(Object.keys(u).length)FB.update(this.r(''),u).then(()=>this.stat()).catch(e=>toast('같이 편집 저장 실패: '+e.message));
+  if(Object.keys(u).length)this.send(u);
  },
+ pending:0,queue:{},
+ send(u){
+  this.pending++;this.stat();
+  FB.update(this.r(''),u).then(()=>{this.pending--;this.lastOk=now();this.stat()}).catch(async e=>{
+   this.pending--;Object.assign(this.queue,u);this.failed=true;this.stat();
+   if(/permission/i.test(e.code||e.message||'')&&!this.asking){this.asking=true;toast('저장 권한이 없어요. 팀 암호를 다시 넣어 주세요.',6000);const ok=await this.askCode();this.asking=false;if(ok)this.retry()}
+   else setTimeout(()=>this.retry(),3000);
+  });
+ },
+ retry(){const q=this.queue;this.queue={};this.failed=false;if(Object.keys(q).length)this.send(q)},
  door(d){return{name:d.name,x:d.x,y:d.y,face:d.face,arrive:d.arrive||0,target:d.target||'',pair:d.pair||''}},
  meta(m){return{name:m.name,folder:m.folder,kind:m.kind,w:m.w,h:m.h,org:m.org,sit:m.sit.map(s=>s.name),updated:Date.now()}},
- pushMeta(m){if(!this.on)return;FB.set(this.r('index/'+m.id),this.meta(m))},
- pushDoors(m){if(!this.on)return;const d={};for(const x of m.doors)d[x.id]=this.door(x);FB.set(this.r('maps/'+m.id+'/d'),d)},
+ pushMeta(m){if(!this.on)return;this.send({['index/'+m.id]:this.meta(m)})},
+ pushDoors(m){if(!this.on)return;const d={};for(const x of m.doors)d[x.id]=this.door(x);this.send({['maps/'+m.id+'/d']:Object.keys(d).length?d:null})},
  async pushFull(m){
   if(!this.on)return;const c={},d={},p={};
   for(const l of TL){const a=m.tiles[l.id];for(let i=0;i<a.length;i++)if(a[i])c[this.cellKey(l.id,i%m.w,Math.floor(i/m.w))]=a[i]}
@@ -1082,7 +1093,7 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
   if(!this.on||!M)return;const t=TEST;const h=hover;
   const v={n:this.name,c:this.color,m:M.id,x:h?h.cx:-1,y:h?h.cy:-1,test:!!t,tx:t?t.tx:0,ty:t?t.ty:0,row:t?t.row:0,t:FB.serverTimestamp()};
   const key=JSON.stringify([v.m,v.x,v.y,v.test,v.tx,v.ty,v.row]);if(key===this.last)return;this.last=key;
-  FB.set(this.r('presence/'+this.me),v);
+  FB.set(this.r('presence/'+this.me),v).catch(()=>{});
  },
  _ct:0,cursor(p){if(!this.on)return;clearTimeout(this._ct);this._ct=setTimeout(()=>this.pres(),60)},
  drawOthers(g,S){
