@@ -97,7 +97,7 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 <select id="mapSel" aria-label="편집할 맵" hidden></select>
 <span id="stat">불러오는 중…</span><span id="who" class="hint"></span>
 <button id="btnFolder" hidden title="게임 폴더를 연결하면 타일 시트를 바로 읽고, 내보낼 때 게임 폴더에 바로 저장해요">게임 폴더 연결</button>
-<button id="btnCheck">검사</button>
+<button id="btnCheck">검사</button><button id="btnIssues" title="검사 결과 보기">내용 보기</button>
 <button id="btnTest" title="T">걸어 보기</button>
 <button id="btnExport" class="main" title="Ctrl+E">현재 맵 다운로드</button>
 <button id="btnName" hidden>내 이름</button><button id="btnHelp" title="?">단축키</button>
@@ -117,7 +117,7 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 <button data-m="map" data-t="door" title="문 놓기 (D)"><b>⇥</b>문</button><button data-m="dot" data-t="pick" title="스포이트 (I, Alt+클릭)"><b>◉</b>스포이트</button></div>
 <div class="tgl">범위</div><div class="tg">
 <button data-t="sel" title="범위 선택 (M)"><b>⬚</b>선택</button>
-<button id="selMode" title="범위 단위 바꾸기 (Q)">칸 단위</button></div>
+<button id="selMode" hidden>칸 단위</button></div>
 
 <div class="tgl">화면·되돌리기</div><div class="tg">
 <button data-t="hand" title="화면 옮기기 (H, 스페이스 누른 채 끌기)"><b>✥</b>손</button>
@@ -137,7 +137,7 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 <select id="sheetSel" style="width:100%"></select>
 <div class="hint" id="palInfo" style="margin:4px 0">끌어서 여러 칸을 한 번에 고를 수 있어요.</div>
 <div id="palWrap"><canvas id="pal"></canvas></div></section>
-<section><h2>검사 결과</h2><div id="issues" class="hint">검사를 누르면 문 연결과 이동칸 규칙을 확인해요.</div></section>
+
 </aside>
 </div>
 <input id="fileIn" type="file" accept=".json,.tscn,.png" multiple hidden>
@@ -435,7 +435,7 @@ function renderOpts(){
  if(['pen','erase','fill'].includes(tool)&&!isTL(AL)||tool==='pen'){
   h+=`<div class="row"><input type="color" id="colIn" value="${COL}" aria-label="색"><span>굵기</span><input type="number" id="bsIn" min="1" max="32" value="${BS}"><span class="hint">[ ] 키로 조절</span></div><div id="colors">${RECENT.map(c=>`<i style="background:${c}" data-c="${c}" title="${c}"></i>`).join('')}</div><div class="hint" style="margin-top:6px">도트는 덧칠이나 상황 레이어에 그려져요. 오른쪽 클릭은 지우기.</div>`;
  }
- if(tool==='sel')h+=`<div class="row"><button id="sm1" class="${selMode==='cell'?'on':''}">칸 단위</button><button id="sm2" class="${selMode==='dot'?'on':''}">도트 단위</button></div><div class="hint">칸 단위: 보이는 레이어 전부(타일·도트·이동칸)를 칸으로 묶어 다뤄요. 도트 단위: 보이는 그림을 점 단위로 복사하고, 붙이면 지금 도트 레이어에 들어가요. 선택 안을 끌면 옮겨져요.</div><div class="row"><button data-a="copy">복사</button><button data-a="cut">잘라내기</button><button data-a="paste">붙여넣기</button><button data-a="flip">좌우반전</button><button data-a="flipv">상하반전</button><button data-a="del">지우기</button><button data-a="done">확정</button></div><div class="row"><button id="imgB">사진 붙여넣기 (Ctrl+V, 끌어놓기)</button><input type="file" id="imgIn" accept="image/*" hidden></div>`;
+ if(tool==='sel')h+=`<div class="hint">${selMode==='cell'?'맵 편집: 칸 단위로 골라요. 보이는 레이어 전부(타일·도트·이동칸)를 같이 다루고, 끌어서 옮기면 문도 따라가요.':'도트 편집: 점 단위로 골라요. 붙이면 지금 도트 레이어에 들어가요.'} 선택 안을 끌면 옮겨져요.</div><div class="row"><button data-a="copy">복사</button><button data-a="cut">잘라내기</button><button data-a="paste">붙여넣기</button><button data-a="flip">좌우반전</button><button data-a="flipv">상하반전</button><button data-a="del">지우기</button><button data-a="done">확정</button></div><div class="row"><button id="imgB">사진 붙여넣기 (Ctrl+V, 끌어놓기)</button><input type="file" id="imgIn" accept="image/*" hidden></div>`;
  if(tool==='walk')h+=`<div class="hint">왼쪽으로 끌면 이동칸 추가, 오른쪽 클릭(또는 Shift)으로 빼기. 초록 칸 위로만 걸을 수 있어요.</div><div class="row"><button id="walkAuto">바닥 타일 있는 칸을 전부 이동칸으로</button><button id="walkClear">이동칸 모두 지우기</button></div>`;
  if(tool==='door'){
   const d=M.doors.find(d=>d.id===DSEL);
@@ -485,7 +485,7 @@ function setTool(t){
  if(t!=='door')PP=null;
  renderOpts();draw();
 }
-function setSelMode(m){if(FL)commitFL();selMode=m;SEL=null;$('#selMode').textContent=m==='cell'?'칸 단위':'도트 단위';renderOpts();draw()}
+function setSelMode(m){m=M?(isTL(AL)?'cell':'dot'):m;if(FL&&selMode!==m)commitFL();selMode=m;SEL=null;$('#selMode').textContent=m==='cell'?'칸 단위':'도트 단위';renderOpts();draw()}
 
 /* ---------- palette ---------- */
 let palSel=null;
@@ -637,7 +637,7 @@ function selAction(a){
  if(tool!=='sel')setTool('sel');
  if(a==='copy'){if(FL){CLIP=FL.clip;return toast('복사했어요.')}if(!SEL)return toast('먼저 범위를 고르세요.');CLIP=copyClip(SEL);toast('복사했어요.')}
  else if(a==='cut'){if(!SEL)return toast('먼저 범위를 고르세요.');CLIP=copyClip(SEL);begin();clearRect(SEL);end();toast('잘라냈어요.')}
- else if(a==='paste'){if(!CLIP)return toast('복사한 게 없어요. 사진은 Ctrl+V로 붙여요.');if(FL)commitFL();const v=viewOrigin(CLIP.mode);FL={mode:CLIP.mode,x:SEL&&SEL.mode===CLIP.mode?SEL.x:v.x,y:SEL&&SEL.mode===CLIP.mode?SEL.y:v.y,clip:cloneClip(CLIP)};selMode=CLIP.mode;$('#selMode').textContent=selMode==='cell'?'칸 단위':'도트 단위';SEL=null;toast('끌어서 옮기고 Enter로 확정하세요.')}
+ else if(a==='paste'){if(!CLIP)return toast('복사한 게 없어요. 사진은 Ctrl+V로 붙여요.');if(FL)commitFL();if((CLIP.mode==='cell')!==isTL(AL)){setMode(CLIP.mode==='cell'?'map':'dot');setTool('sel')}const v=viewOrigin(CLIP.mode);FL={mode:CLIP.mode,x:SEL&&SEL.mode===CLIP.mode?SEL.x:v.x,y:SEL&&SEL.mode===CLIP.mode?SEL.y:v.y,clip:cloneClip(CLIP)};SEL=null;toast('끌어서 옮기고 Enter로 확정하세요.')}
  else if(a==='flip'||a==='flipv'){if(!FL&&SEL)lift();if(!FL)return toast('먼저 범위를 고르세요.');flipClip(FL.clip,a==='flip')}
  else if(a==='del'){if(FL){const l=FL.lifted;FL=null;if(l)end();draw();return}if(!SEL)return;begin();clearRect(SEL);end()}
  else if(a==='done'){if(FL)commitFL();else SEL=null}
@@ -767,14 +767,14 @@ function checks(){
  return out;
 }
 function showChecks(){
- const r=checks();const el=$('#issues');
+ const r=checks();dialog('<h3>검사 결과</h3><div id="issues" class="hint"></div><div class="row"><button data-close>닫기</button></div>');const el=$('#issues');
  if(!r.length){el.innerHTML='<div>문제 없어요. 모든 문이 짝과 맞게 연결돼 있어요.</div>';return r}
  el.innerHTML=`<div>${r.filter(x=>x.bad).length}개 고칠 것, ${r.filter(x=>!x.bad).length}개 참고</div>`+r.map((x,i)=>`<button class="issue ${x.bad?'bad':''}" data-i="${i}">${esc(x.t)}</button>`).join('');
- el.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const x=r[+b.dataset.i];if(x.m!==M)setMap(x.m);if(x.d){setTool('door');DSEL=x.d.id;renderOpts();ox=wrap.clientWidth/2-(x.d.x*CELL+16)*z;oy=wrap.clientHeight/2-(x.d.y*CELL+16)*z;draw()}});
- if(innerWidth<=900)$('#side').classList.add('open');
- return r;
+ el.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{closeDlg();const x=r[+b.dataset.i];if(x.m!==M)setMap(x.m);if(x.d){setTool('door');DSEL=x.d.id;renderOpts();ox=wrap.clientWidth/2-(x.d.x*CELL+16)*z;oy=wrap.clientHeight/2-(x.d.y*CELL+16)*z;draw()}});
+  return r;
 }
-$('#btnCheck').onclick=()=>{const r=showChecks();toast(r.length?`검사 결과 ${r.length}개를 오른쪽 패널에 적었어요.`:'문제 없어요.')};
+$('#btnCheck').onclick=()=>{const r=checks();const bad=r.filter(x=>x.bad).length;$('#btnIssues').textContent=r.length?`내용 보기 (${r.length})`:'내용 보기';$('#btnIssues').classList.toggle('main',bad>0);toast(r.length?`검사 결과 ${r.length}개${bad?`, 그중 고칠 것 ${bad}개`:''}예요. ‘내용 보기’를 눌러 확인하세요.`:'문제 없어요.')};
+$('#btnIssues').onclick=()=>showChecks();
 
 /* ---------- dialogs ---------- */
 function dialog(html,bind){$('#dlgBox').innerHTML=html;$('#dlg').hidden=false;$('#dlgBox').querySelectorAll('[data-close]').forEach(b=>b.onclick=closeDlg);bind&&bind($('#dlgBox'));const f=$('#dlgBox').querySelector('input,button');f&&f.focus()}
@@ -1019,7 +1019,7 @@ async function saveFile(name,blob,msg){
 
 /* ---------- keys ---------- */
 function help(){dialog(`<h3>단축키</h3><div class="keys">
-${[['B','타일 깔기'],['P','연필 (도트)'],['E','지우개'],['G','채우기'],['I / Alt+클릭','스포이트'],['M','범위 선택'],['Q','칸 단위 ↔ 도트 단위'],['W','이동칸 칠하기'],['D','문 놓기'],['H / 스페이스+끌기 / 휠 클릭','화면 옮기기'],['휠, + / -','확대 / 축소'],['0','화면 맞추기'],['Ctrl+Z / Ctrl+Shift+Z, Ctrl+Y','되돌리기 / 다시'],['Ctrl+C / X / V','복사 / 잘라내기 / 붙여넣기 (사진도 Ctrl+V)'],['F / Shift+F','좌우 / 상하 반전'],['Enter / Esc','확정 / 취소'],['Delete','선택한 곳이나 문 지우기'],['[ / ]','붓 굵기'],['Ctrl+A','맵 전체 선택'],['1 / 2 / 3','이동칸 / 문 / 격자 보이기'],['T','걸어 보기 (방향키·WASD, Esc로 끝)'],['Ctrl+S','지금 저장'],['Ctrl+E','내보내기'],['/','채팅 쓰기 (같이 편집 중)'],['?','이 창']].map(([k,v])=>`<kbd>${k}</kbd><span>${v}</span>`).join('')}
+${[['B','타일 깔기'],['P','연필 (도트)'],['E','지우개'],['G','채우기'],['I / Alt+클릭','스포이트'],['M','범위 선택'],['W','이동칸 칠하기'],['D','문 놓기'],['H / 스페이스+끌기 / 휠 클릭','화면 옮기기'],['휠, + / -','확대 / 축소'],['0','화면 맞추기'],['Ctrl+Z / Ctrl+Shift+Z, Ctrl+Y','되돌리기 / 다시'],['Ctrl+C / X / V','복사 / 잘라내기 / 붙여넣기 (사진도 Ctrl+V)'],['F / Shift+F','좌우 / 상하 반전'],['Enter / Esc','확정 / 취소'],['Delete','선택한 곳이나 문 지우기'],['[ / ]','붓 굵기'],['Ctrl+A','맵 전체 선택'],['1 / 2 / 3','이동칸 / 문 / 격자 보이기'],['T','걸어 보기 (방향키·WASD, Esc로 끝)'],['Ctrl+S','지금 저장'],['Ctrl+E','내보내기'],['/','채팅 쓰기 (같이 편집 중)'],['?','이 창']].map(([k,v])=>`<kbd>${k}</kbd><span>${v}</span>`).join('')}
 </div><div class="row"><button data-close class="main">닫기</button></div>`)}
 $('#btnHelp').onclick=help;$('#btnName').onclick=()=>SYNC.askName();
 document.addEventListener('keydown',e=>{
@@ -1043,7 +1043,6 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();if(tool==='door'&&DSEL){begin();M.doors=M.doors.filter(d=>d.id!==DSEL);DSEL=null;end();renderOpts();draw();return}selAction('del');return}
  const map={b:'tile',p:'pen',e:'erase',g:'fill',i:'pick',m:'sel',w:'walk',d:'door',h:'hand'};
  if(map[k]&&!e.shiftKey){setTool(map[k]);return}
- if(k==='q'){setSelMode(selMode==='cell'?'dot':'cell');return}
  if(k==='f'){selAction(e.shiftKey?'flipv':'flip');return}
  if(k==='t'){startTest();return}
  if(k==='['){BS=Math.max(1,BS-1);renderOpts();draw();return}
