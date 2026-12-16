@@ -395,6 +395,7 @@ $('#addSit').onclick=()=>{
 
 /* ---------- options panel ---------- */
 function renderOpts(){
+ if(!M)return;
  const o=$('#opts');let h='';
  const tn={tile:'타일 깔기',pen:'연필',erase:'지우개',fill:'채우기',pick:'스포이트',sel:'범위 선택',walk:'이동칸 칠하기',door:'문',hand:'손'}[tool];
  $('#optTitle').textContent=tn+' · '+(isTL(AL)?TL.find(l=>l.id===AL).n+' 레이어':AL+' 레이어');
@@ -945,7 +946,7 @@ ${[['B','타일 깔기'],['P','연필 (도트)'],['E','지우개'],['G','채우�
 </div><div class="row"><button data-close class="main">닫기</button></div>`)}
 $('#btnHelp').onclick=help;$('#btnName').onclick=()=>SYNC.askName();
 document.addEventListener('keydown',e=>{
- const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'))return;
+ const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'))return;if(!M)return;
  if(!$('#dlg').hidden){if(e.key==='Escape')closeDlg();return}
  if(TEST){keys.add(e.key.length===1?e.key.toLowerCase():e.key);if(e.key.startsWith('Arrow'))e.preventDefault();if(e.key==='Escape'||e.key.toLowerCase()==='t')stopTest();return}
  const k=e.key.toLowerCase(),m=e.ctrlKey||e.metaKey;
@@ -1123,7 +1124,7 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
    try{this.name=localStorage.getItem('mbe-name')||'';this.color=localStorage.getItem('mbe-color')||''}catch(e){}
    if(!this.color){this.color=PCOL[Math.floor(Math.random()*PCOL.length)];try{localStorage.setItem('mbe-color',this.color)}catch(e){}}
    if(!this.name)this.name='손님'+Math.floor(Math.random()*90+10);
-   const idx=(await FB.get(this.r('index'))).val();
+   const idx=(await Promise.race([FB.get(this.r('index')),new Promise((_,j)=>setTimeout(()=>j(new Error('데이터베이스에 연결이 안 돼요')),10000))])).val();
    this.on=true;$('#btnName').hidden=false;
    const pr=this.r('presence/'+this.me);FB.onDisconnect(pr).remove();
    FB.onValue(this.r('presence'),s=>{const all=s.val()||{};const o={};for(const k in all)if(k!==this.me){o[k]={...(this.others[k]||{}),...all[k]}}this.others=o;this.stat();renderMapList();draw()});
