@@ -33,7 +33,7 @@ input[type=number]{width:72px}
 #tools hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
 #wrap{position:relative;overflow:hidden;background:light-dark(#d4d6da,#0b0c0e);touch-action:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
-#hud{position:absolute;left:8px;max-width:calc(100% - 340px);bottom:8px;font-size:12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:3px 8px;pointer-events:none;opacity:.9}
+#hud{position:absolute;left:8px;max-width:calc(100% - 290px);top:8px;font-size:12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:3px 8px;pointer-events:none;opacity:.9}
 #toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--acc);border-radius:8px;padding:6px 14px;font-size:14px;max-width:90%;pointer-events:none;transition:opacity .2s}
 #toast[hidden]{display:block;opacity:0}
 #fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .25s}
@@ -79,8 +79,25 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 .keys kbd{font:12px Geist,monospace;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 6px;white-space:nowrap}
 #fileList{max-height:50vh;overflow:auto;font-size:14px;border:1px solid var(--line);border-radius:6px;padding:6px}
 #fileList label{justify-content:flex-start;margin:2px 0}
-@media(max-width:900px){#body{grid-template-columns:52px minmax(0,1fr)}.tg,#modeSw{grid-template-columns:1fr}#tmaps,.tgl.mp,.mapBtns{display:none}aside{position:fixed;right:0;top:52px;bottom:0;width:min(360px,90vw);z-index:5;transform:translateX(100%);transition:transform .2s}aside.open{transform:none}#sideBtn{display:inline-block}}
-#sideBtn{display:none}
+#sideBtn,#toolsBtn,#landBtn{display:none}
+#mbar{display:none}
+@media(max-width:900px){
+header{padding:4px 6px;gap:4px}header h1{display:none}header button{min-height:32px;padding:0 8px;font-size:12px}#who{display:none}
+#body{display:flex;flex-direction:column}#wrap{flex:1;min-height:0}
+#tools,aside{position:fixed;top:0;bottom:0;z-index:15;width:min(320px,86vw);transition:transform .2s;box-shadow:0 0 24px #0006;overflow:auto}
+#tools{left:0;transform:translateX(-105%)}#tools.open{transform:none}
+aside{right:0;transform:translateX(105%)}aside.open{transform:none}
+#sideBtn,#toolsBtn,#landBtn{display:inline-block}
+#mbar{display:flex;gap:6px;overflow-x:auto;padding:6px;border-top:1px solid var(--line);background:var(--panel);align-items:stretch;flex:0 0 auto}
+#mbar .tg{display:flex;gap:4px;padding-right:6px;border-right:1px solid var(--line)}#mbar .tg:last-child{border-right:0}#mbar [hidden]{display:none}#mbar .tgl{display:none}#mbar .grp{display:flex;gap:4px;padding-right:6px;border-right:1px solid var(--line)}#mbar .grp:last-child{border-right:0}
+#mbar button{min-width:52px;min-height:48px;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 4px}#mbar button b{font-size:16px}
+#mbar #modeSw{display:flex;flex-direction:column;gap:3px;margin:0}#mbar #modeSw button{min-height:22px;font-size:11px;min-width:64px}
+#miniBox:not(.full){transform:scale(.75);transform-origin:top right}
+#chat{max-height:40%;width:min(260px,calc(100% - 16px))}
+#scrim{position:fixed;inset:0;background:#0006;z-index:14}
+}
+#scrim[hidden]{display:none}
+
 #chat{position:absolute;right:8px;bottom:8px;width:min(320px,calc(100% - 16px));background:var(--panel);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;max-height:45%;font-size:14px;box-shadow:0 4px 16px #0004}
 #chat[hidden]{display:none}
 #chatHead{display:flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-bottom:1px solid var(--line);font-weight:700;font-size:13px}
@@ -101,7 +118,7 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 <button id="btnTest" title="T">걸어 보기</button>
 <button id="btnExport" class="main" title="Ctrl+E">현재 맵 다운로드</button>
 <button id="btnName" hidden>내 이름</button><button id="btnHelp" title="?">단축키</button>
-<button id="sideBtn">패널</button>
+<button id="toolsBtn">☰ 맵</button><button id="sideBtn">패널 ☰</button><button id="landBtn" title="가로 화면으로 크게 보기">가로로</button>
 </header>
 <div id="body">
 <nav id="tools" aria-label="도구">
@@ -126,6 +143,7 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 <button id="redoB" title="다시 하기 (Ctrl+Shift+Z)"><b>↷</b>다시</button></div>
 </nav>
 <div id="wrap"><canvas id="cv" aria-label="맵 편집 화면"></canvas><div id="hud"></div><div id="toast" hidden></div><div id="fade"></div><div id="miniBox"><div id="miniHead">미니맵<button id="miniPin" title="편집 화면에 꽉 차게 보기">📌 크게</button><button id="miniMin">접기</button></div><div id="miniArea"><canvas id="mini" aria-label="미니맵"></canvas></div></div><div id="chat" hidden><div id="chatHead">채팅 <select id="chatRoom" aria-label="채팅방"></select><button id="chatAdd" title="채팅방 만들기">+방</button><button id="chatDel" title="이 채팅방 지우기">삭제</button><span id="chatBadge" hidden></span><button id="chatMin">접기</button></div><div id="chatLog" aria-live="polite"></div><form id="chatForm"><input id="chatIn" maxlength="300" placeholder="메시지 (/ 키로 바로 쓰기)" aria-label="채팅 메시지" autocomplete="off"><button class="main">보내기</button></form></div></div>
+<div id="mbar" aria-label="도구"></div><div id="scrim" hidden></div>
 <aside id="side">
 <div id="mapList" hidden></div>
 <section id="laySec"><h2>현재 레이어</h2>
@@ -391,7 +409,7 @@ addEventListener('resize',()=>{miniDirty=true});
 
 /* ---------- layers panel ---------- */
 const MODE=()=>isTL(AL)?'map':'dot';
-function applyMode(){const md=MODE();document.querySelectorAll('#tools [data-m]').forEach(e=>e.hidden=e.dataset.m!==md);$('#modeMap').classList.toggle('on',md==='map');$('#modeDot').classList.toggle('on',md==='dot');
+function applyMode(){const md=MODE();document.querySelectorAll('[data-m]').forEach(e=>e.hidden=e.dataset.m!==md);$('#modeMap').classList.toggle('on',md==='map');$('#modeDot').classList.toggle('on',md==='dot');
  if(md==='dot'&&['tile','walk','door'].includes(tool)){setTool('pen');setSelMode('dot')}else if(md==='map'&&['pen','fill','pick'].includes(tool)){setTool('tile');setSelMode('cell')}}
 function setMode(md){if(MODE()===md)return;if(FL)commitFL();
  if(md==='map'){AL=window.__lastTL||SH[stamp.key]?.layer||'Floor';if(!['tile','erase','sel','hand','walk','door'].includes(tool))tool='tile';setSelMode('cell')}
@@ -431,7 +449,7 @@ function renderOpts(){
  const o=$('#opts');let h='';
  const tn={tile:'타일 깔기',pen:'연필',erase:'지우개',fill:'채우기',pick:'스포이트',sel:'범위 선택',walk:'이동칸 칠하기',door:'문',hand:'손'}[tool];
  $('#optTitle').textContent=tn+' · '+(isTL(AL)?TL.find(l=>l.id===AL).n+' 레이어':AL+' 레이어');
- if(tool==='tile'||tool==='fill'&&isTL(AL))h+=`<label class="row"><input type="checkbox" id="autoWalk"${autoWalk?' checked':''}> 바닥을 깔면 이동칸 자동, 벽을 깔면 이동칸 빼기</label><div class="hint">오른쪽 클릭으로 그 레이어의 타일을 지워요. 시트에서 여러 칸을 끌어 고르면 도장처럼 찍혀요.</div>`;
+ if(tool==='tile')h+=`<div class="hint">오른쪽 클릭으로 그 레이어의 타일을 지워요. 시트에서 여러 칸을 끌어 고르면 도장처럼 찍혀요.</div>`;
  if(['pen','erase','fill'].includes(tool)&&!isTL(AL)||tool==='pen'){
   h+=`<div class="row"><input type="color" id="colIn" value="${COL}" aria-label="색"><span>굵기</span><input type="number" id="bsIn" min="1" max="32" value="${BS}"><span class="hint">[ ] 키로 조절</span></div><div id="colors">${RECENT.map(c=>`<i style="background:${c}" data-c="${c}" title="${c}"></i>`).join('')}</div><div class="hint" style="margin-top:6px">도트는 덧칠이나 상황 레이어에 그려져요. 오른쪽 클릭은 지우기.</div>`;
  }
@@ -455,7 +473,7 @@ function renderOpts(){
  if(tool==='hand'||tool==='pick')h+=`<div class="hint">${tool==='hand'?'끌어서 화면을 옮겨요. 휠로 확대·축소.':'타일 레이어에서는 그 칸의 타일을, 도트 레이어에서는 색을 가져와요.'}</div>`;
  o.innerHTML=h;
  const q=s=>o.querySelector(s);
- q('#autoWalk')&&(q('#autoWalk').onchange=e=>autoWalk=e.target.checked);
+ 
  q('#colIn')&&(q('#colIn').oninput=e=>COL=e.target.value);
  q('#bsIn')&&(q('#bsIn').oninput=e=>BS=Math.max(1,Math.min(32,+e.target.value||1)));
  o.querySelectorAll('[data-c]').forEach(i=>i.onclick=()=>{COL=i.dataset.c;q('#colIn').value=COL});
@@ -1057,7 +1075,26 @@ document.querySelectorAll('#tools [data-t]').forEach(b=>b.onclick=()=>setTool(b.
 $('#selMode').onclick=()=>{setTool('sel');setSelMode(selMode==='cell'?'dot':'cell')};
 $('#undoB').onclick=undo;$('#redoB').onclick=redo;$('#fitB').onclick=fit;
 $('#btnTest').onclick=()=>TEST?stopTest():startTest();
-$('#sideBtn').onclick=()=>$('#side').classList.toggle('open');
+const MOB=matchMedia('(max-width:900px)');
+function drawer(which){const t=$('#tools'),a=$('#side');if(which==='tools'){a.classList.remove('open');t.classList.toggle('open')}else if(which==='side'){t.classList.remove('open');a.classList.toggle('open')}else{t.classList.remove('open');a.classList.remove('open')}$('#scrim').hidden=!(MOB.matches&&(t.classList.contains('open')||a.classList.contains('open')))}
+$('#sideBtn').onclick=()=>drawer('side');$('#toolsBtn').onclick=()=>drawer('tools');$('#scrim').onclick=()=>drawer(null);
+$('#tmaps').addEventListener('click',()=>{if(MOB.matches)setTimeout(()=>drawer(null),50)});
+$('#landBtn').onclick=async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape');$('#landBtn').textContent='세로로'}catch(e){if(document.fullscreenElement&&$('#landBtn').textContent==='세로로'){try{screen.orientation.unlock()}catch(_){}document.exitFullscreen();$('#landBtn').textContent='가로로';return}toast('이 폰에서는 화면을 직접 돌려 주세요. (아이폰은 자동 회전을 켜고 가로로 돌리면 돼요)',5000)}};
+function placeTools(){const bar=$('#mbar'),nav=$('#tools');const parts=[$('#modeSw'),...nav.querySelectorAll('.tgl:not(.mp)'),...nav.querySelectorAll('.tg')];
+ if(MOB.matches){if(bar.childElementCount)return;bar.appendChild($('#modeSw'));nav.querySelectorAll('.tg').forEach(g=>{const w=document.createElement('div');w.className='grp';g.before(w);w.dataset.home='1';bar.appendChild(g);g.__ph=w})}
+ else{if(!bar.childElementCount)return;nav.prepend($('#modeSw'));bar.querySelectorAll('.tg').forEach(g=>{if(g.__ph){g.__ph.replaceWith(g)}});bar.innerHTML='';drawer(null)}
+ setTimeout(()=>{resize&&resize();draw()},50)}
+MOB.addEventListener('change',placeTools);placeTools();
+/* 두 손가락: 확대·이동 */
+const PTS=new Map();let pinch=null;
+cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;PTS.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(PTS.size===2){if(stroke&&!stroke.pan){const s=stroke;stroke=null;if(s.tool==='sel'){SEL=null}else if(ACT){end();undo()}}stroke=null;
+  const [a,b]=[...PTS.values()];const r=cv.getBoundingClientRect();pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,mx:(a.x+b.x)/2-r.left,my:(a.y+b.y)/2-r.top,z,ox,oy}}if(PTS.size>=2)e.stopImmediatePropagation()},true);
+cv.addEventListener('pointermove',e=>{if(!PTS.has(e.pointerId))return;PTS.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!pinch||PTS.size<2)return;e.stopImmediatePropagation();
+ const [a,b]=[...PTS.values()];const r=cv.getBoundingClientRect();const d=Math.hypot(a.x-b.x,a.y-b.y)||1,mx=(a.x+b.x)/2-r.left,my=(a.y+b.y)/2-r.top;
+ const nz=Math.max(.25,Math.min(12,pinch.z*d/pinch.d));ox=mx-(pinch.mx-pinch.ox)*nz/pinch.z;oy=my-(pinch.my-pinch.oy)*nz/pinch.z;z=nz;draw()},true);
+const ptUp=e=>{PTS.delete(e.pointerId);if(pinch&&PTS.size<2){pinch=null;stroke=null;if(PTS.size===1)PTS.clear()}};
+cv.addEventListener('pointerup',e=>{const was=!!pinch||PTS.size>1;ptUp(e);if(was)e.stopImmediatePropagation()},true);cv.addEventListener('pointercancel',ptUp,true);
 new ResizeObserver(()=>{resize();drawPal()}).observe(wrap);
 window.addEventListener('beforeunload',e=>{if(SYNC.on&&(SYNC.pending||SYNC.failed)){e.preventDefault();e.returnValue=''}});
 
