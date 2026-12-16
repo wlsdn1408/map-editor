@@ -572,15 +572,15 @@ function onDown(e){
   case 'walk':if(!inMap(M,p.cx,p.cy))return;begin();stroke.val=e.pointerType==='touch'?(M.walk[I(M,p.cx,p.cy)]?0:1):(right||e.shiftKey)?0:1;M.walk[I(M,p.cx,p.cy)]=stroke.val;break;
   case 'door':{if(!inMap(M,p.cx,p.cy))return;let d=doorAt(M,p.cx,p.cy);begin();
    if(right){if(d){M.doors=M.doors.filter(x=>x!==d);if(DSEL===d.id)DSEL=null}end();renderOpts();stroke=null;break}
-   stroke.door=d||null;stroke.cell={x:p.cx,y:p.cy};stroke.moved=false;break}
+   stroke.door=d||null;stroke.cell={x:p.cx,y:p.cy};stroke.moved=false;stroke.sx=e.clientX;stroke.sy=e.clientY;break}
   case 'sel':selDown(p,e);break;
  }
  draw();
 }
 cv.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;onDown(e)});
 
-cv.addEventListener('pointermove',e=>{
- if(!M)return;const p=toMap(e);SYNC.cursor(p);const ch=!hover||hover.cx!==p.cx||hover.cy!==p.cy||hover.ix!==p.ix||hover.iy!==p.iy;hover=p;
+let LMV=null;cv.addEventListener('pointermove',e=>{
+ LMV=e;if(!M)return;const p=toMap(e);SYNC.cursor(p);const ch=!hover||hover.cx!==p.cx||hover.cy!==p.cy||hover.ix!==p.ix||hover.iy!==p.iy;hover=p;
  if(stroke&&stroke.pan){const r=cv.getBoundingClientRect();ox=e.clientX-r.left-stroke.mx*z;oy=e.clientY-r.top-stroke.my*z;draw();return}
  if(!stroke){if(ch)draw();return}
  const l=stroke.last;
@@ -588,7 +588,7 @@ cv.addEventListener('pointermove',e=>{
   case 'tile':if(p.cx!==l.cx||p.cy!==l.cy){if(stroke.right)line(l.cx,l.cy,p.cx,p.cy,(x,y)=>setTile(M,AL,x,y,''));else{const s=stroke.start;const ax=s.cx+Math.floor((p.cx-s.cx)/stamp.w)*stamp.w,ay=s.cy+Math.floor((p.cy-s.cy)/stamp.h)*stamp.h;placeStamp(ax,ay)}}break;
   case 'pen':case 'erase':if(stroke.tool==='erase'&&isTL(AL)){line(l.cx,l.cy,p.cx,p.cy,(x,y)=>setTile(M,AL,x,y,''));break}line(l.ix,l.iy,p.ix,p.iy,(x,y)=>dab(x,y,stroke.right||stroke.tool==='erase'));break;
   case 'walk':line(l.cx,l.cy,p.cx,p.cy,(x,y)=>{if(inMap(M,x,y))M.walk[I(M,x,y)]=stroke.val});break;
-  case 'door':if(stroke.door&&inMap(M,p.cx,p.cy)&&(p.cx!==stroke.door.x||p.cy!==stroke.door.y)){stroke.moved=true;stroke.door.x=p.cx;stroke.door.y=p.cy;DSEL=stroke.door.id}break;
+  case 'door':if(stroke.door&&!stroke.moved&&LMV&&Math.hypot(LMV.clientX-stroke.sx,LMV.clientY-stroke.sy)<14)break;if(stroke.door&&inMap(M,p.cx,p.cy)&&(p.cx!==stroke.door.x||p.cy!==stroke.door.y)){stroke.moved=true;stroke.door.x=p.cx;stroke.door.y=p.cy;DSEL=stroke.door.id}break;
   case 'sel':selMove(p);break;
  }
  stroke.last=p;draw();
@@ -825,7 +825,8 @@ $('#btnCheck').onclick=()=>{const r=checks();const bad=r.filter(x=>x.bad).length
 $('#btnIssues').onclick=()=>showChecks();
 
 /* ---------- dialogs ---------- */
-function dialog(html,bind){$('#dlgBox').innerHTML=html;$('#dlg').hidden=false;$('#dlgBox').querySelectorAll('[data-close]').forEach(b=>b.onclick=closeDlg);bind&&bind($('#dlgBox'));const f=$('#dlgBox').querySelector('input,button');f&&f.focus()}
+let dlgAt=0;$('#dlg').addEventListener('click',e=>{if(e.isTrusted&&performance.now()-dlgAt<450){e.stopPropagation();e.preventDefault()}},true);
+function dialog(html,bind){dlgAt=performance.now();$('#dlgBox').innerHTML=html;$('#dlg').hidden=false;$('#dlgBox').querySelectorAll('[data-close]').forEach(b=>b.onclick=closeDlg);bind&&bind($('#dlgBox'));const f=$('#dlgBox').querySelector('input,button');f&&f.focus()}
 function closeDlg(){if($('#dlg').dataset.lock)return;$('#dlg').hidden=true}
 function ask(q,ok,fn){dialog(`<h3>${esc(q)}</h3><div class="row"><button class="main" id="askOk">${esc(ok)}</button><button data-close>취소</button></div>`,b=>b.querySelector('#askOk').onclick=()=>{closeDlg();fn()})}
 $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
