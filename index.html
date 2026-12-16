@@ -24,9 +24,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 select,input[type=text],input[type=number],input[type=password]{min-height:36px;padding:4px 8px;border:1px solid var(--line);background:var(--soft);border-radius:6px}
 input[type=number]{width:72px}
 #body{flex:1;display:grid;grid-template-columns:240px minmax(0,1fr) 360px;min-height:0}
-#tools{display:flex;flex-direction:column;gap:4px;padding:6px;border-right:1px solid var(--line);background:var(--panel);overflow:hidden;min-height:0}
+#tools{display:flex;justify-content:flex-start;flex-direction:column;gap:4px;padding:6px;border-right:1px solid var(--line);background:var(--panel);overflow:hidden;min-height:0}
 .tg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.tgl{font-size:11px;opacity:.6;margin:4px 2px 0;font-weight:700}
-#tmaps{flex:1;min-height:60px;overflow:auto;display:flex;flex-direction:column;gap:2px;margin-bottom:4px}#tmaps .fd{font-size:11px;opacity:.55;margin:6px 2px 1px}#tools #tmaps button{min-height:28px;align-items:center;font-size:12px;text-align:left;justify-content:flex-start;padding:2px 8px;flex-direction:row}
+#tmaps{flex:0 0 180px;height:180px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:3px;display:flex;flex-direction:column;gap:2px;margin-bottom:4px}#tmaps .fd{font-size:11px;opacity:.55;margin:6px 2px 1px}#tools #tmaps button{min-height:28px;align-items:center;font-size:12px;text-align:left;justify-content:flex-start;padding:2px 8px;flex-direction:row}
 #tmaps button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 #tools button{padding:0 2px;min-height:44px;font-size:11px;letter-spacing:-.02em;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #tools button b{font-size:15px}
@@ -94,9 +94,9 @@ input[type=color]{width:40px;height:36px;border:0;background:none;padding:0}
 </style></head><body>
 <header>
 <h1>맵 배경 편집기</h1>
-<select id="mapSel" aria-label="편집할 맵"></select>
+<select id="mapSel" aria-label="편집할 맵" hidden></select>
 <span id="stat">불러오는 중…</span><span id="who" class="hint"></span>
-<button id="btnFolder" title="게임 폴더를 연결하면 타일 시트를 바로 읽고, 내보낼 때 게임 폴더에 바로 저장해요">게임 폴더 연결</button>
+<button id="btnFolder" hidden title="게임 폴더를 연결하면 타일 시트를 바로 읽고, 내보낼 때 게임 폴더에 바로 저장해요">게임 폴더 연결</button>
 <button id="btnCheck">검사</button>
 <button id="btnTest" title="T">걸어 보기</button>
 <button id="btnExport" class="main" title="Ctrl+E">현재 맵 다운로드</button>
@@ -285,7 +285,7 @@ function setMap(m,keepView){
  try{localStorage.setItem('mbe-last',m.name)}catch(e){}
 }
 function renderMapList(){
- {let h='',last=null;MAPS.forEach((m,i)=>{if(m.folder!==last){last=m.folder;h+=`<div class="fd">${esc(m.folder||'(폴더 없음)')}</div>`}h+=`<button data-i="${i}" class="${m===M?'on':''}" title="${esc(m.folder)}/${esc(m.name)} · ${m.w}×${m.h}">${esc(m.name)}${SYNC.dots(m)}</button>`});
+ {let h='';MAPS.forEach((m,i)=>{h+=`<button data-i="${i}" class="${m===M?'on':''}" title="${esc(m.folder)}/${esc(m.name)} · ${m.w}×${m.h}">${esc(m.name)}${SYNC.dots(m)}</button>`});
   const t=$('#tmaps');t.innerHTML=h;t.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const m=MAPS[+b.dataset.i];if(m&&m!==M)setMap(m)});const on=t.querySelector('.on');on&&on.scrollIntoView({block:'nearest'})}
  $('#mapList').innerHTML=MAPS.map((m,i)=>`<button data-i="${i}" class="${m===M?'on':''}">${esc(m.name)}${SYNC.dots(m)}<small>${esc(m.folder)} · ${m.w}×${m.h}</small></button>`).join('');
 }
@@ -492,7 +492,7 @@ function setSelMode(m){if(FL)commitFL();selMode=m;SEL=null;$('#selMode').textCon
 let palSel=null;
 function palS(){const s=SH[curSheet];if(!s)return 1;if(palScale)return palScale;return Math.max(.25,Math.min(1.5,($('#palWrap').clientWidth-2)/(s.cols*CELL)))}
 function drawPal(){
- const c=$('#pal'),s=SH[curSheet];if(!s){c.width=1;c.height=1;$('#palInfo').textContent='이 시트 그림이 없어요. 게임 폴더를 연결하거나 시트 추가로 넣어 주세요.';return}
+ const c=$('#pal'),s=SH[curSheet];if(!s){c.width=1;c.height=1;$('#palInfo').textContent='이 시트 그림이 없어요. 시트 추가로 png를 넣어 주세요.';return}
  const k=palS();c.width=Math.round(s.cols*CELL*k);c.height=Math.round(s.rows*CELL*k);const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(s.img,0,0,s.cols*CELL,s.rows*CELL,0,0,c.width,c.height);
  g.strokeStyle='rgba(255,255,255,.12)';g.beginPath();for(let x=0;x<=s.cols;x++){g.moveTo(x*CELL*k+.5,0);g.lineTo(x*CELL*k+.5,c.height)}for(let y=0;y<=s.rows;y++){g.moveTo(0,y*CELL*k+.5);g.lineTo(c.width,y*CELL*k+.5)}g.stroke();
  if(stamp.key===curSheet){g.strokeStyle='#ff4f00';g.lineWidth=2;g.strokeRect(stamp.x*CELL*k+1,stamp.y*CELL*k+1,stamp.w*CELL*k-2,stamp.h*CELL*k-2)}
@@ -784,7 +784,7 @@ $('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
 function mapForm(m,title,okText,fn){
  dialog(`<h3>${esc(title)}</h3>
 <label>맵 이름 <input type="text" id="fName" value="${esc(m?m.name:'')}" placeholder="예: 1층_화장실"></label>
-${m?`<label>저장할 폴더 <input type="text" id="fFolder" value="${esc(m.folder)}" placeholder="예: 집, 학교/1층"></label>`:''}
+${m?`<label>게임 안 위치 (문 연결용) <input type="text" id="fFolder" value="${esc(m.folder)}" placeholder="예: 집, 학교/1층"></label>`:''}
 <label>종류 <select id="fKind">${['방','복도','길'].map(k=>`<option${m&&m.kind===k?' selected':''}>${k}</option>`).join('')}</select></label>
 <label>가로 칸 <input type="number" id="fW" min="2" max="200" value="${m?m.w:20}"></label>
 <label>세로 칸 <input type="number" id="fH" min="2" max="200" value="${m?m.h:15}"></label>
@@ -926,7 +926,7 @@ function walkSrc(){const k=Object.keys(SRC2KEY).find(k=>SRC2KEY[k]==='jp_walk');
 function bgDir(m){return m.folder+'/'+m.name+'_배경'}
 function f2(n){return Number.isInteger(n)?String(n):n.toFixed(1)}
 function bgTscn(m){
- const dir='res://'+bgDir(m)+'/';const ox=m.org.x*CELL,oy=m.org.y*CELL;
+ const dir='';const ox=m.org.x*CELL,oy=m.org.y*CELL;
  const sits=m.sit;
  let ext=[`[ext_resource type="Texture2D" path="${dir}배경.png" id="1_bg"]`];
  sits.forEach((s,i)=>ext.push(`[ext_resource type="Texture2D" path="${dir}${s.name}.png" id="${i+2}_sit"]`));
@@ -954,17 +954,17 @@ function bgTscn(m){
 }
 function starterTscn(m){
  const i=m.walk.findIndex(v=>v);const px=i<0?{x:16,y:16}:{x:(i%m.w+m.org.x)*CELL+16,y:(Math.floor(i/m.w)+m.org.y)*CELL+16};
- return `[gd_scene format=3]\n\n[ext_resource type="PackedScene" path="res://${bgDir(m)}/배경.tscn" id="1_bg"]\n[ext_resource type="TileSet" path="res://tiles_jp/jp_tileset.tres" id="2_ts"]\n[ext_resource type="PackedScene" path="res://공용/주인공.tscn" id="3_player"]\n[ext_resource type="Script" path="res://tiles_jp/투명블럭.gd" id="4_block"]\n\n[node name="${m.name}" instance=ExtResource("1_bg")]\n\n[node name="Furniture" type="TileMapLayer" parent="."]\ny_sort_enabled = true\ntile_set = ExtResource("2_ts")\n\n[node name="Furniture2" type="TileMapLayer" parent="."]\ny_sort_enabled = true\ntile_set = ExtResource("2_ts")\n\n[node name="Furniture Top" type="TileMapLayer" parent="."]\ny_sort_origin = 32\ny_sort_enabled = true\ntile_set = ExtResource("2_ts")\n\n[node name="투명블럭" type="TileMapLayer" parent="."]\nvisible = false\ntile_set = ExtResource("2_ts")\nscript = ExtResource("4_block")\n\n[node name="player" parent="." instance=ExtResource("3_player")]\nposition = Vector2(${px.x}, ${px.y})\n`;
+ return `[gd_scene format=3]\n\n[ext_resource type="PackedScene" path="${m.name}_배경/배경.tscn" id="1_bg"]\n[ext_resource type="TileSet" path="res://tiles_jp/jp_tileset.tres" id="2_ts"]\n[ext_resource type="PackedScene" path="res://공용/주인공.tscn" id="3_player"]\n[ext_resource type="Script" path="res://tiles_jp/투명블럭.gd" id="4_block"]\n\n[node name="${m.name}" instance=ExtResource("1_bg")]\n\n[node name="Furniture" type="TileMapLayer" parent="."]\ny_sort_enabled = true\ntile_set = ExtResource("2_ts")\n\n[node name="Furniture2" type="TileMapLayer" parent="."]\ny_sort_enabled = true\ntile_set = ExtResource("2_ts")\n\n[node name="Furniture Top" type="TileMapLayer" parent="."]\ny_sort_origin = 32\ny_sort_enabled = true\ntile_set = ExtResource("2_ts")\n\n[node name="투명블럭" type="TileMapLayer" parent="."]\nvisible = false\ntile_set = ExtResource("2_ts")\nscript = ExtResource("4_block")\n\n[node name="player" parent="." instance=ExtResource("3_player")]\nposition = Vector2(${px.x}, ${px.y})\n`;
 }
 function pxHasInk(c){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i])return true;return false}
 async function exportJSON(m){const d=serialize(m);d.layers={};for(const n of pxLayers(m))if(pxHasInk(m.px[n]))d.layers[n]=m.px[n].toDataURL('image/png');return JSON.stringify(d)}
 async function filesFor(m){
- const dir=bgDir(m);const out=[];
+ const dir=m.name+'_배경';const out=[];
  out.push({path:dir+'/배경.png',data:await cvToBlob(compose(m,[...TL.map(l=>l.id),'덧칠']))});
  for(const s of m.sit)out.push({path:dir+'/'+s.name+'.png',data:await cvToBlob(m.px[s.name])});
  out.push({path:dir+'/배경.tscn',data:bgTscn(m)});
  out.push({path:dir+'/원본.json',data:await exportJSON(m)});
- out.push({path:m.folder+'/'+m.name+'.tscn',data:starterTscn(m),starter:true});
+ out.push({path:m.name+'.tscn',data:starterTscn(m),starter:true});
  return out;
 }
 $('#btnExport').onclick=()=>exportDlg();
@@ -977,16 +977,13 @@ function exportDlg(){
  const r=checks().filter(x=>x.bad);
  dialog(`<h3>"${esc(M.name)}" 다운로드</h3>
 <div class="fmts" style="display:flex;flex-direction:column;gap:6px;margin:6px 0">
-<label style="justify-content:flex-start;gap:8px"><input type="radio" name="exF" value="game" checked> <span><b>게임 폴더에 바로 넣기</b> <span class="hint">(추천) new-game 폴더를 고르면 알맞은 자리에 다 넣어 줘요. 풀 필요 없어요.</span></span></label>
-<label style="justify-content:flex-start;gap:8px"><input type="radio" name="exF" value="zip"> <span><b>고닷용 묶음 (.zip)</b> <span class="hint">그림·장면·원본 전부. new-game 폴더에 풀면 돼요.</span></span></label>
+<label style="justify-content:flex-start;gap:8px"><input type="radio" name="exF" value="zip" checked> <span><b>고닷용 묶음 (.zip)</b> <span class="hint">그림·장면·원본 전부. new-game 폴더에 풀면 돼요.</span></span></label>
 <label style="justify-content:flex-start;gap:8px"><input type="radio" name="exF" value="png"> <span><b>배경 그림만 (.png)</b> <span class="hint">보거나 공유할 때</span></span></label>
 <label style="justify-content:flex-start;gap:8px"><input type="radio" name="exF" value="json"> <span><b>원본만 (.json)</b> <span class="hint">백업용. 사이트에 끌어다 놓으면 다시 열려요.</span></span></label>
 </div>
-<p class="hint" id="exInfo">맵 그림은 <b>${esc(M.folder)}/${esc(M.name)}_배경/</b> 안에 들어가요. 가구를 놓을 맵 씬(${esc(M.name)}.tscn)은 없을 때만 새로 만들어서 고닷 작업이 안 사라져요.</p>
+<p class="hint" id="exInfo">zip 안에는 <b>${esc(M.name)}.tscn</b>(가구 놓는 맵 장면)과 <b>${esc(M.name)}_배경</b> 폴더가 들어 있어요. 원하는 곳에 같이 풀면 돼요. 다만 다른 맵의 문은 이 맵을 <b>res://${esc(M.folder)}/${esc(M.name)}.tscn</b>에서 찾아요. 다른 곳에 두면 "맵 설정"의 게임 안 위치를 맞춰 주세요. 이미 고닷에서 가구를 놓은 맵이면 ${esc(M.name)}.tscn은 빼고 _배경 폴더만 덮어쓰세요.</p>
 ${r.length?`<p style="color:#e5484d">검사에서 고칠 것 ${r.length}개가 있어요. 그래도 내보낼 수 있어요.</p>`:''}
-<label>게임 안 위치 <select id="exSel"></select></label>
-<label id="exNewL" style="display:none">새 폴더 이름 <input type="text" id="exDir" value="${esc(M.folder)}" placeholder="예: 집, 학교/1층"></label>
-<div class="hint">new-game 안의 폴더예요. 다른 맵의 문이 이 맵으로 넘어올 때도 이 경로를 써요.</div>
+<input type="hidden" id="exSel"><input type="hidden" id="exDir">
 <label><span><input type="checkbox" id="exAll"> 모든 맵 내보내기 (${MAPS.length}개)</span></label>
 <div class="row"><button class="main" id="exGo">다운로드</button><button data-close>닫기</button><button id="exFolder" hidden></button><button id="exZip" hidden></button><button id="exJson" hidden></button><button id="exPng" hidden></button></div>
 <div class="hint" id="exMsg" style="margin-top:8px">다운로드를 누르면 저장할 곳과 이름을 고르는 창이 떠요.</div>`,b=>{
@@ -994,15 +991,9 @@ ${r.length?`<p style="color:#e5484d">검사에서 고칠 것 ${r.length}개가 �
    if(f==='game'){if(!FS||(await FS.queryPermission({mode:'readwrite'}))!=='granted'){msg('new-game 폴더를 골라 주세요.');await connectFolder(FS||undefined);if(!FS||(await FS.queryPermission({mode:'readwrite'}))!=='granted')return msg('폴더를 고르지 않았어요.')}b.querySelector('#exFolder').onclick()}
    else b.querySelector('#ex'+{zip:'Zip',png:'Png',json:'Json'}[f]).onclick()};
   b.querySelector('#exPng').onclick=async()=>{const ms=maps();for(const m of ms)await saveFile(m.name+'_배경.png',await cvToBlob(compose(m,[...TL.map(l=>l.id),'덧칠'])),msg)};
-  b.querySelectorAll('[name=exF]').forEach(r=>r.onchange=()=>{const v=b.querySelector('[name=exF]:checked').value;b.querySelector('#exInfo').style.display=v==='game'||v==='zip'?'':'none'});
-  const sel=b.querySelector('#exSel'),tx=b.querySelector('#exDir'),nl=b.querySelector('#exNewL');
-  const fill=list=>{const cur=sel.value||M.folder;const set=[...new Set([M.folder,...list].filter(Boolean))].sort((a,c)=>a.localeCompare(c,'ko'));sel.innerHTML=set.map(f=>`<option${f===cur?' selected':''}>${esc(f)}</option>`).join('')+'<option value="__new">+ 새 폴더 직접 쓰기…</option>'};
-  const base=()=>[...MAPS.map(m=>m.folder),'집','길','가게','학교'];fill(base());
-  (SYNC.on?FB.get(SYNC.r('gameDirs')).then(v=>v.val()||[]):dbGetKv('gameDirs')).then(d=>{if(d&&d.length)fill([...base(),...d])}).catch(()=>{});
-  if(FS)gameDirs().then(d=>{fill([...base(),...d]);dbPut('kv',d,'gameDirs');if(SYNC.on)FB.set(SYNC.r('gameDirs'),d).catch(()=>{})}).catch(()=>{});
-  const fi={get value(){return sel.value==='__new'?tx.value:sel.value}};
-  sel.onchange=()=>{nl.style.display=sel.value==='__new'?'':'none';if(sel.value==='__new'){tx.value='';tx.focus()}else fi.onchange()};tx.onchange=()=>fi.onchange();
-  fi.onchange=()=>{const v=fi.value.trim().replace(/\\/g,'/').replace(/^\/+|\/+$/g,'');if(v&&v!==M.folder){M.folder=v;M.changed=true;dirty();SYNC.pushMeta(M);renderMapList()}};
+  b.querySelectorAll('[name=exF]').forEach(r=>r.onchange=()=>{const v=b.querySelector('[name=exF]:checked').value;b.querySelector('#exInfo').style.display=v==='zip'?'':'none'});
+  const fi={value:M.folder};
+  fi.onchange=()=>{return;const v=fi.value.trim().replace(/\\/g,'/').replace(/^\/+|\/+$/g,'');if(v&&v!==M.folder){M.folder=v;M.changed=true;dirty();SYNC.pushMeta(M);renderMapList()}};
   const maps=()=>{fi.onchange();return b.querySelector('#exAll').checked?MAPS:[M]};const msg=t=>b.querySelector('#exMsg').textContent=t;
   b.querySelector('#exZip').onclick=async()=>{msg('만드는 중…');let all=[];for(const m of maps())all=all.concat(await filesFor(m));const z=await zip(all);await saveFile((maps().length>1?'맵_전체':M.name)+'.zip',z,msg)};
   b.querySelector('#exJson').onclick=async()=>{const m=M;await saveFile(m.name+'_원본.json',new Blob([await exportJSON(m)],{type:'application/json'}),msg)};
@@ -1021,9 +1012,9 @@ ${r.length?`<p style="color:#e5484d">검사에서 고칠 것 ${r.length}개가 �
  });
 }
 async function saveFile(name,blob,msg){
- if(downloads){try{await downloads.save({filename:name,data:blob});msg(`${name}을(를) 받았어요.${/\.zip$/.test(name)?' 게임 폴더(new-game)에 그대로 풀면 돼요.':''}`)}catch(e){msg(e&&e.code==='declined'?'받기를 취소했어요.':'받기가 막혔어요: '+(e.message||e.code||e))}return}
- if(window.showSaveFilePicker){try{const ext=name.split('.').pop();const h=await showSaveFilePicker({suggestedName:name,startIn:'downloads',types:[{description:ext,accept:{[{zip:'application/zip',png:'image/png'}[ext]||'application/json']:['.'+ext]}}]});const w=await h.createWritable();await w.write(blob);await w.close();msg(`${h.name}을(를) 저장했어요.${/\.zip$/.test(h.name)?' 게임 폴더(new-game)에 그대로 풀면 돼요.':''}`);return}catch(e){if(e&&e.name==='AbortError'){msg('저장을 취소했어요.');return}}}
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);msg(`${name}을(를) 받았어요.${/\.zip$/.test(name)?' 게임 폴더(new-game)에 그대로 풀면 돼요.':''}`);
+ if(downloads){try{await downloads.save({filename:name,data:blob});msg(`${name}을(를) 받았어요.${/\.zip$/.test(name)?' 원하는 폴더에 풀면 돼요.':''}`)}catch(e){msg(e&&e.code==='declined'?'받기를 취소했어요.':'받기가 막혔어요: '+(e.message||e.code||e))}return}
+ if(window.showSaveFilePicker){try{const ext=name.split('.').pop();const h=await showSaveFilePicker({suggestedName:name,startIn:'downloads',types:[{description:ext,accept:{[{zip:'application/zip',png:'image/png'}[ext]||'application/json']:['.'+ext]}}]});const w=await h.createWritable();await w.write(blob);await w.close();msg(`${h.name}을(를) 저장했어요.${/\.zip$/.test(h.name)?' 원하는 폴더에 풀면 돼요.':''}`);return}catch(e){if(e&&e.name==='AbortError'){msg('저장을 취소했어요.');return}}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);msg(`${name}을(를) 받았어요.${/\.zip$/.test(name)?' 원하는 폴더에 풀면 돼요.':''}`);
 }
 
 /* ---------- keys ---------- */
@@ -1349,7 +1340,7 @@ window.MBE={SYNC,SNAP,get M(){return M},get MAPS(){return MAPS},bgTscn,starterTs
  if(on)SYNC.stat();else status(DB?`혼자 편집 · 자동 저장 켜짐 · 맵 ${MAPS.length}개`:'자동 저장이 안 되는 브라우저예요.');
  if(!n){
   const h=await dbGet('kv','folder');
-  if(!on||!SHORDER.some(k=>SH[k]))toast(canFS?(h?'게임 폴더 연결을 눌러 다시 허용하면 타일 시트를 불러와요.':'게임 폴더 연결을 눌러 new-game 폴더를 골라 주세요.'):'타일 시트를 못 불러왔어요. 시트 추가로 png를 넣어 주세요.',8000);
+  if(!on||!SHORDER.some(k=>SH[k]))toast('타일 시트를 못 불러왔어요. 시트 추가로 png를 넣어 주세요.',8000);
  }
  try{if(window.claude&&window.claude.use)claude.use('downloads').then(d=>{downloads=d}).catch(()=>{})}catch(e){}
 })();
