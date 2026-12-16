@@ -392,10 +392,10 @@ function render(){
  // overlays in screen space
  ctx.setTransform(dpr,0,0,dpr,0,0);
  const S=CELL*z;
- if(VIS.walk){ctx.fillStyle='rgba(39,196,107,.28)';for(let y=0;y<M.h;y++)for(let x=0;x<M.w;x++)if(M.walk[I(M,x,y)])ctx.fillRect(ox+x*S,oy+y*S,S,S)}
- if(VIS.grid&&S>=10){ctx.strokeStyle='rgba(255,255,255,.13)';ctx.lineWidth=1;ctx.beginPath();for(let x=0;x<=M.w;x++){const X=Math.round(ox+x*S)+.5;ctx.moveTo(X,oy);ctx.lineTo(X,oy+H*z)}for(let y=0;y<=M.h;y++){const Y=Math.round(oy+y*S)+.5;ctx.moveTo(ox,Y);ctx.lineTo(ox+W*z,Y)}ctx.stroke()}
+ if(VIS.walk&&!TEST){ctx.fillStyle='rgba(39,196,107,.28)';for(let y=0;y<M.h;y++)for(let x=0;x<M.w;x++)if(M.walk[I(M,x,y)])ctx.fillRect(ox+x*S,oy+y*S,S,S)}
+ if(VIS.grid&&S>=10&&!TEST){ctx.strokeStyle='rgba(255,255,255,.13)';ctx.lineWidth=1;ctx.beginPath();for(let x=0;x<=M.w;x++){const X=Math.round(ox+x*S)+.5;ctx.moveTo(X,oy);ctx.lineTo(X,oy+H*z)}for(let y=0;y<=M.h;y++){const Y=Math.round(oy+y*S)+.5;ctx.moveTo(ox,Y);ctx.lineTo(ox+W*z,Y)}ctx.stroke()}
  ctx.strokeStyle='rgba(255,79,0,.7)';ctx.lineWidth=1;ctx.strokeRect(ox-.5,oy-.5,W*z+1,H*z+1);
- if(VIS.door)for(const d of M.doors){
+ if(VIS.door&&!TEST)for(const d of M.doors){
   const X=ox+d.x*S,Y=oy+d.y*S,sel=d.id===DSEL;
   ctx.fillStyle=sel?'rgba(255,79,0,.45)':'rgba(255,176,0,.35)';ctx.fillRect(X,Y,S,S);
   ctx.strokeStyle=sel?'#ff4f00':'#ffb000';ctx.lineWidth=2;ctx.strokeRect(X+1,Y+1,S-2,S-2);
