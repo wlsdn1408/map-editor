@@ -98,6 +98,13 @@ aside{right:0;transform:translateX(105%)}aside.open{transform:none}
 #scrim{position:fixed;inset:0;background:#0006;z-index:14}
 }
 #scrim[hidden]{display:none}
+#joy{display:none}
+@media(max-width:900px){
+body.testing #mbar,body.testing #miniBox{display:none}
+body.testing #chat{left:8px;right:8px;width:auto;bottom:8px}
+body.testing #joy{display:block;position:absolute;left:50%;transform:translateX(-50%);width:140px;height:140px;border-radius:50%;background:color-mix(in srgb,var(--panel) 70%,transparent);border:2px solid var(--line);z-index:4;touch-action:none}
+#joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:var(--acc);opacity:.9;box-shadow:0 2px 8px #0005}
+}
 
 #chat{position:absolute;right:8px;bottom:8px;width:min(320px,calc(100% - 16px));background:var(--panel);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;max-height:45%;font-size:14px;box-shadow:0 4px 16px #0004}
 #chat[hidden]{display:none}
@@ -142,7 +149,7 @@ aside{right:0;transform:translateX(105%)}aside.open{transform:none}
 <button id="undoB" title="되돌리기 (Ctrl+Z)"><b>↶</b>되돌리기</button>
 <button id="redoB" title="다시 하기 (Ctrl+Shift+Z)"><b>↷</b>다시</button></div>
 </nav>
-<div id="wrap"><canvas id="cv" aria-label="맵 편집 화면"></canvas><div id="hud"></div><div id="toast" hidden></div><div id="fade"></div><div id="miniBox"><div id="miniHead">미니맵<button id="miniPin" title="편집 화면에 꽉 차게 보기">📌 크게</button><button id="miniMin">접기</button></div><div id="miniArea"><canvas id="mini" aria-label="미니맵"></canvas></div></div><div id="chat" hidden><div id="chatHead">채팅 <select id="chatRoom" aria-label="채팅방"></select><button id="chatAdd" title="채팅방 만들기">+방</button><button id="chatDel" title="이 채팅방 지우기">삭제</button><span id="chatBadge" hidden></span><button id="chatMin">접기</button></div><div id="chatLog" aria-live="polite"></div><form id="chatForm"><input id="chatIn" maxlength="300" placeholder="메시지 (/ 키로 바로 쓰기)" aria-label="채팅 메시지" autocomplete="off"><button class="main">보내기</button></form></div></div>
+<div id="wrap"><canvas id="cv" aria-label="맵 편집 화면"></canvas><div id="hud"></div><div id="toast" hidden></div><div id="fade"></div><div id="miniBox"><div id="miniHead">미니맵<button id="miniPin" title="편집 화면에 꽉 차게 보기">📌 크게</button><button id="miniMin">접기</button></div><div id="miniArea"><canvas id="mini" aria-label="미니맵"></canvas></div></div><div id="joy" aria-label="조이스틱"><i></i></div><div id="chat" hidden><div id="chatHead">채팅 <select id="chatRoom" aria-label="채팅방"></select><button id="chatAdd" title="채팅방 만들기">+방</button><button id="chatDel" title="이 채팅방 지우기">삭제</button><span id="chatBadge" hidden></span><button id="chatMin">접기</button></div><div id="chatLog" aria-live="polite"></div><form id="chatForm"><input id="chatIn" maxlength="300" placeholder="메시지 (/ 키로 바로 쓰기)" aria-label="채팅 메시지" autocomplete="off"><button class="main">보내기</button></form></div></div>
 <div id="mbar" aria-label="도구"></div><div id="scrim" hidden></div>
 <aside id="side">
 <div id="mapList" hidden></div>
@@ -392,7 +399,7 @@ function drawCellClip(g,c,X,Y){for(const l of TL){const a=c.t[l.id];if(!a)contin
 function hud(){
  const h=hover;let t=`${M.name} · ${M.w}×${M.h}칸 · ${Math.round(z*100)}%`;
  if(h)t+=` · 칸 ${h.cx},${h.cy}${!isTL(AL)?` · 점 ${h.ix},${h.iy}`:''}`;
- if(TEST)t='걸어 보기: 방향키로 이동, 문에서는 그쪽 방향키를 잠깐 누르고 있기 · Esc 끝내기';
+ if(TEST)t=MOB.matches?'걸어 보기: 조이스틱으로 이동, 문에서는 그쪽으로 잠깐 밀고 있기':'걸어 보기: 방향키로 이동, 문에서는 그쪽 방향키를 잠깐 누르고 있기 · Esc 끝내기';
  if(PP)t='짝 문 찍기: 이 맵에서 짝이 될 칸을 누르세요 (문이 없으면 새로 만들어요) · Esc 취소';
  $('#hud').textContent=t;
 }
@@ -737,13 +744,20 @@ function startTest(){
  let sx=hover&&inMap(M,hover.cx,hover.cy)&&M.walk[I(M,hover.cx,hover.cy)]?hover.cx:-1,sy=hover?hover.cy:-1;
  if(sx<0){const i=M.walk.findIndex(v=>v);sx=i%M.w;sy=Math.floor(i/M.w)}
  TEST={x:sx,y:sy,fx:sx,fy:sy,row:0,moving:false,t:0,anim:0,hold:0,tx:sx,ty:sy,last:performance.now(),busy:false};
- $('#btnTest').classList.add('on');setTimeout(()=>SYNC.pres(),0);$('#btnTest').textContent='걸어 보기 끝';if(z<2){z=2}follow();requestAnimationFrame(tick);
+ $('#btnTest').classList.add('on');document.body.classList.add('testing');setTimeout(()=>{resize();follow();draw()},30);setTimeout(()=>SYNC.pres(),0);$('#btnTest').textContent='걸어 보기 끝';if(z<2){z=2}follow();requestAnimationFrame(tick);
 }
-function stopTest(){TEST=null;setTimeout(()=>SYNC.pres(),0);$('#btnTest').classList.remove('on');$('#btnTest').textContent='걸어 보기';draw()}
-function follow(){if(!TEST)return;ox=wrap.clientWidth/2-(TEST.fx*CELL+16)*z;oy=wrap.clientHeight/2-(TEST.fy*CELL+16)*z}
+function stopTest(){TEST=null;JOY=-1;document.body.classList.remove('testing');setTimeout(()=>{resize();draw()},30);setTimeout(()=>SYNC.pres(),0);$('#btnTest').classList.remove('on');$('#btnTest').textContent='걸어 보기';draw()}
+function follow(){if(!TEST)return;let h=wrap.clientHeight;if(MOB.matches){const j=document.getElementById('joy');h=Math.max(120,h-(parseFloat(j.style.bottom)||0)-150)}ox=wrap.clientWidth/2-(TEST.fx*CELL+16)*z;oy=h/2-(TEST.fy*CELL+16)*z}
 function walkable(m,x,y){return inMap(m,x,y)&&m.walk[I(m,x,y)]===1}
 const ROW=[1,0,3,2];// face index(위,아래,왼,오) -> sprite row(0 down,1 up,2 right,3 left)
-function heldDir(){const m=[['ArrowUp','w'],['ArrowDown','s'],['ArrowLeft','a'],['ArrowRight','d']];for(let k=0;k<4;k++)if(keys.has(m[k][0])||keys.has(m[k][1]))return k;return-1}
+let JOY=-1;
+{const j=document.getElementById('joy'),k=j.querySelector('i');let id=null;
+ const mv=e=>{const r=j.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const d=Math.hypot(dx,dy),mx=r.width/2-28;if(d>mx){dx*=mx/d;dy*=mx/d}k.style.transform=`translate(${dx}px,${dy}px)`;
+  JOY=d<16?-1:Math.abs(dx)>Math.abs(dy)?(dx<0?2:3):(dy<0?0:1)};
+ j.addEventListener('pointerdown',e=>{id=e.pointerId;j.setPointerCapture(id);mv(e);e.preventDefault()});
+ j.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e)});
+ const up=e=>{if(e.pointerId!==id)return;id=null;JOY=-1;k.style.transform=''};j.addEventListener('pointerup',up);j.addEventListener('pointercancel',up)}
+function heldDir(){if(JOY>=0)return JOY;const m=[['ArrowUp','w'],['ArrowDown','s'],['ArrowLeft','a'],['ArrowRight','d']];for(let k=0;k<4;k++)if(keys.has(m[k][0])||keys.has(m[k][1]))return k;return-1}
 function tick(t){
  if(!TEST)return;const p=TEST;const dt=Math.min(.05,(t-p.last)/1000);p.last=t;
  if(!p.busy){
@@ -757,6 +771,7 @@ function tick(t){
    else{p.hold=0;if(!blocked){p.tx=nx;p.ty=ny;p.t=0;p.moving=true;SYNC.pres()}}
   }
  }}
+ {const j=document.getElementById('joy'),c=document.getElementById('chat');if(j&&c&&MOB.matches)j.style.bottom=(c.hidden?0:c.offsetHeight)+20+'px'}
  follow();draw();requestAnimationFrame(tick);
 }
 function useDoor(d){
