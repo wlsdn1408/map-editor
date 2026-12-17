@@ -850,7 +850,7 @@ function useDoor(d){
  p.busy=true;const f=$('#fade');f.style.opacity=1;
  setTimeout(()=>{setMap(tm,true);p.x=p.tx=p.fx=pd.x;p.y=p.ty=p.fy=pd.y;p.moving=false;
   if(d.arrive>0)p.row=ROW[d.arrive-1];
-  const k=ROW.indexOf(p.row);const nx=p.x+DX[k],ny=p.y+DY[k];if(walkable(tm,nx,ny)&&!doorAt(tm,nx,ny)){p.tx=nx;p.ty=ny;p.t=0;p.moving=true}
+  const k=[0,1,2,3].findIndex(i=>ROW[i]===p.row);const nx=p.x+DX[k],ny=p.y+DY[k];if(walkable(tm,nx,ny)&&!doorAt(tm,nx,ny)){p.tx=nx;p.ty=ny;p.t=0;p.moving=true}
   follow();SYNC.pres();f.style.opacity=0;setTimeout(()=>{p.busy=false;p.last=performance.now()},250)},260);
 }
 
