@@ -369,11 +369,14 @@ function applyDiff(r,k){ // k=0 before, 1 after
  if(DSEL&&!m.doors.find(d=>d.id===DSEL))DSEL=null;
  SYNC.push(m,r,k);
 }
-function myKey(m){try{return JSON.parse(localStorage.getItem('mbe-keys')||'{}')[m.id]}catch(e){}}
-function setKey(m,h){try{const o=JSON.parse(localStorage.getItem('mbe-keys')||'{}');if(h)o[m.id]=h;else delete o[m.id];localStorage.setItem('mbe-keys',JSON.stringify(o))}catch(e){}}
-const LOCKED=m=>{m=m||M;return!!(m&&m.lock&&m.lock.h&&myKey(m)!==m.lock.h)};
-async function lockHash(m,pw){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mbe-lock|'+m.id+'|'+pw));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
-let lockToastAt=0;const PVBLOCK=()=>{if(LOCKED()){if(performance.now()-lockToastAt>1500){lockToastAt=performance.now();toast(`🔒 잠긴 맵이에요${M.lock.by?' ('+M.lock.by+')':''}. 왼쪽 '잠금' 버튼에서 비밀번호를 넣으면 편집할 수 있어요.`,3500)}return true}if(PREV){toast('미리보기 중에는 편집할 수 없어요. 👁 미리보기를 다시 누르면 돌아가요.');return true}return false};
+let ADMINH=(()=>{try{return localStorage.getItem('mbe-adminH')||''}catch(e){return''}})();
+const myAdmin=()=>{try{return localStorage.getItem('mbe-admin')||''}catch(e){return''}};
+const isAdmin=()=>!!ADMINH&&myAdmin()===ADMINH;
+function setAdminKey(h){try{if(h)localStorage.setItem('mbe-admin',h);else localStorage.removeItem('mbe-admin')}catch(e){}}
+const LOCKED=m=>{m=m||M;return!!(m&&m.lock&&!isAdmin())};
+async function lockHash(pw){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mbe-admin|'+pw));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function gotAdminH(h){ADMINH=typeof h==='string'?h:'';try{localStorage.setItem('mbe-adminH',ADMINH)}catch(e){}if(typeof renderMapList==='function'&&M){renderMapList();draw()}}
+let lockToastAt=0;const PVBLOCK=()=>{if(LOCKED()){if(performance.now()-lockToastAt>1500){lockToastAt=performance.now();toast(`🔒 잠긴 맵이에요${M.lock.by?' ('+M.lock.by+')':''}. 관리자 비밀번호를 넣어야 편집할 수 있어요.`,3500)}return true}if(PREV){toast('미리보기 중에는 편집할 수 없어요. 👁 미리보기를 다시 누르면 돌아가요.');return true}return false};
 function undo(){if(PVBLOCK())return;if(FL){if(FL.lifted){FL.x=FL.ox;FL.y=FL.oy;commitFL()}else FL=null;draw();return}if(!M.undo.length)return toast('더 되돌릴 게 없어요. (내가 한 것만 되돌려요)');const r=M.undo.pop();applyDiff(r,0);M.redo.push(r);dirty();renderOpts();draw()}
 function redo(){if(PVBLOCK())return;if(!M.redo.length)return;const r=M.redo.pop();applyDiff(r,1);M.undo.push(r);dirty();renderOpts();draw()}
 
@@ -901,9 +904,11 @@ function resizeMap(m,w,h){
 }
 $('#mapDup').onclick=async()=>{const d=serialize(M);d.name=uniqueName(M.name+'_복사');d.doors=d.doors.map(x=>({...x,id:uid(),target:'',pair:''}));const m=deserialize(d);for(const n in M.px){m.px[n]=mk(m.w*CELL,m.h*CELL);m.px[n].getContext('2d').drawImage(M.px[n],0,0)}MAPS.push(m);m.changed=true;SYNC.pushFull(m);setMap(m);dirty();toast('복제했어요. 복제본의 문 연결은 비워 뒀어요.')};
 $('#mapLock').onclick=()=>{const m=M;
- if(!m.lock){dialog(`<h3>🔒 이 맵 잠그기</h3><p class="hint">잠그면 비밀번호를 아는 사람만 편집할 수 있어요. 다른 사람은 보기와 걸어 보기만 돼요.</p><label>비밀번호 <input type="password" id="lkPw" autocomplete="new-password"></label><div class="row"><button class="main" id="lkOk">잠그기</button><button data-close>취소</button></div>`,b=>{b.querySelector('#lkOk').onclick=async()=>{const pw=b.querySelector('#lkPw').value;if(pw.length<2)return toast('비밀번호를 2자 이상 넣어 주세요.');const h=await lockHash(m,pw);m.lock={h,by:SYNC.name||''};setKey(m,h);closeDlg();m.changed=true;dirty();SYNC.pushMeta(m);renderMapList();toast('잠갔어요. 이 브라우저에서는 계속 편집할 수 있어요.')}});return}
- if(!LOCKED(m)){dialog(`<h3>🔒 잠긴 맵이에요</h3><p class="hint">이 브라우저는 비밀번호를 알고 있어서 편집할 수 있어요.</p><div class="row"><button class="main" id="lkOff">잠금 풀기</button><button id="lkForget">이 브라우저에서 비밀번호 잊기</button><button data-close>닫기</button></div>`,b=>{b.querySelector('#lkOff').onclick=()=>{m.lock=null;setKey(m,null);closeDlg();m.changed=true;dirty();SYNC.pushMeta(m);renderMapList();toast('잠금을 풀었어요. 이제 누구나 편집할 수 있어요.')};b.querySelector('#lkForget').onclick=()=>{setKey(m,null);closeDlg();renderMapList();draw();toast('이 브라우저에서도 잠겼어요.')}});return}
- dialog(`<h3>🔒 잠긴 맵이에요${m.lock.by?' ('+esc(m.lock.by)+')':''}</h3><p class="hint">비밀번호를 넣으면 이 브라우저에서 편집할 수 있어요.</p><label>비밀번호 <input type="password" id="lkPw" autocomplete="off"></label><div class="row"><button class="main" id="lkOk">열기</button><button data-close>취소</button></div>`,b=>{b.querySelector('#lkOk').onclick=async()=>{const h=await lockHash(m,b.querySelector('#lkPw').value);if(h!==m.lock.h)return toast('비밀번호가 달라요.');setKey(m,h);closeDlg();renderMapList();draw();toast('열었어요. 이제 편집할 수 있어요.')}});
+ const pwDlg=(title,hint,btn,fn)=>dialog(`<h3>${title}</h3><p class="hint">${hint}</p><label>관리자 비밀번호 <input type="password" id="lkPw" autocomplete="off"></label><div class="row"><button class="main" id="lkOk">${btn}</button><button data-close>취소</button></div>`,b=>{b.querySelector('#lkOk').onclick=async()=>{const pw=b.querySelector('#lkPw').value;if(pw.length<2)return toast('비밀번호를 2자 이상 넣어 주세요.');fn(await lockHash(pw))}});
+ if(!ADMINH)return pwDlg('🔒 관리자 비밀번호 정하기','맵 잠금은 관리자만 할 수 있어요. 처음 한 번 관리자 비밀번호를 정하면, 이 비밀번호를 아는 사람만 맵을 잠그거나 풀고 잠긴 맵을 편집할 수 있어요.','정하기',h=>{setAdminKey(h);gotAdminH(h);SYNC.on&&SYNC.send({admin:h});closeDlg();toast('관리자 비밀번호를 정했어요. 잠금 버튼을 다시 누르면 이 맵을 잠가요.',4000)});
+ if(!isAdmin())return pwDlg('🔒 관리자 확인','맵 잠금은 관리자만 할 수 있어요. 비밀번호를 넣으면 이 브라우저가 기억해요.','확인',h=>{if(h!==ADMINH)return toast('비밀번호가 달라요.');setAdminKey(h);closeDlg();renderMapList();draw();toast('관리자로 확인됐어요. 잠긴 맵도 편집할 수 있어요.')});
+ const set=v=>{m.lock=v?{by:SYNC.name||''}:null;m.changed=true;dirty();SYNC.pushMeta(m);renderMapList();toast(v?'잠갔어요. 다른 사람은 이 맵을 편집할 수 없어요.':'잠금을 풀었어요.')};
+ dialog(`<h3>🔒 맵 잠금 (관리자)</h3><p class="hint">"${esc(m.name)}" ${m.lock?'맵은 지금 잠겨 있어요.':'맵은 지금 열려 있어요.'}</p><div class="row"><button class="main" id="lkT">${m.lock?'잠금 풀기':'잠그기'}</button><button id="lkOut">이 브라우저에서 관리자 해제</button><button data-close>닫기</button></div>`,b=>{b.querySelector('#lkT').onclick=()=>{closeDlg();set(!m.lock)};b.querySelector('#lkOut').onclick=()=>{setAdminKey('');closeDlg();renderMapList();draw();toast('이 브라우저에서 관리자 해제했어요.')}});
 };
 $('#mapDel').onclick=()=>{if(PVBLOCK())return;if(MAPS.length<2)return toast('맵이 하나뿐이라 지울 수 없어요.');ask(`"${M.name}" 맵을 사이트에서 지울까요? 게임 폴더의 파일은 그대로 남아요.`,'지우기',async()=>{await SNAP.take(M,'지우기 전').catch(()=>{});const n=M.name;SYNC.removeMap(M);MAPS=MAPS.filter(m=>m!==M);await dbDel('maps',n);setMap(MAPS[0]);toast('지웠어요.')})};
 $('#mapList').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){if(FL)commitFL();setMap(MAPS[+b.dataset.i])}});
@@ -1461,7 +1466,7 @@ window.MBE={SYNC,SNAP,get M(){return M},get MAPS(){return MAPS},bgTscn,starterTs
    const seed=local.length?local:[(()=>{const m=newMapObj('새맵',20,15,'집','방');m.sit.push({name:'밤'});m.px['밤']=mk(m.w*CELL,m.h*CELL);ensureSit(m);return m})()];
    for(const m of seed){MAPS.push(m);await SYNC.pushFull(m)}
   }
-  SYNC.listenIndex();
+  SYNC.listenIndex();try{FB.onValue(SYNC.r('admin'),x=>gotAdminH(x.val()))}catch(e){}
   await new Promise(r=>setTimeout(r,400));
   if(!localStorage.getItem('mbe-name'))setTimeout(()=>SYNC.askName(),600);
  }else{
