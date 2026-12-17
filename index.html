@@ -134,7 +134,7 @@ body.testing #joy{display:block;position:absolute;left:50%;transform:translateX(
 <nav id="tools" aria-label="도구">
 <div id="modeSw" role="tablist" aria-label="편집 모드"><button id="modeMap" data-mode="map">맵 편집</button><button id="modeDot" data-mode="dot">도트 편집</button></div>
 <div class="tgl mp">맵 (눌러서 열기)</div><div id="tmaps"></div>
-<div class="mapBtns mp"><button id="newMap">새 맵</button><button id="openFile">파일 불러오기</button><button id="mapSet">맵 설정</button><button id="mapDup">복제</button><button id="mapDel">삭제</button><button id="mapSnap">기록·되살리기</button><button id="importGame" hidden style="grid-column:1/3">게임 폴더 맵 불러오기</button></div>
+<div class="mapBtns mp"><button id="newMap">새 맵</button><button id="openFile">파일 불러오기</button><button id="mapSet">맵 설정</button><button id="mapLock">잠금</button><button id="mapDup">복제</button><button id="mapDel">삭제</button><button id="mapSnap">기록·되살리기</button><button id="importGame" hidden style="grid-column:1/3">게임 폴더 맵 불러오기</button></div>
 <div class="tgl">그리기</div><div class="tg">
 <button data-m="map" data-t="tile" title="타일 깔기 (B)"><b>▦</b>타일</button>
 <button data-m="dot" data-t="pen" title="연필 (P)"><b>✎</b>연필</button>
@@ -309,9 +309,9 @@ function setTile(m,lid,x,y,v){
  if(autoWalk){if(lid==='Floor'&&v)m.walk[i]=1;if(lid==='Wall'&&v)m.walk[i]=0;if(lid==='Floor'&&!v&&!m.tiles.Wall[i])m.walk[i]=0}
  dirty();
 }
-function serialize(m){return{v:1,id:m.id,name:m.name,folder:m.folder,kind:m.kind,w:m.w,h:m.h,org:m.org,tiles:m.tiles,walk:Array.from(m.walk).join(''),doors:m.doors,sit:m.sit,updated:m.updated}}
+function serialize(m){return{v:1,id:m.id,name:m.name,folder:m.folder,kind:m.kind,w:m.w,h:m.h,org:m.org,tiles:m.tiles,walk:Array.from(m.walk).join(''),doors:m.doors,sit:m.sit,lock:m.lock||null,updated:m.updated}}
 function deserialize(d){
- const m={id:d.id||uid(),name:d.name,folder:d.folder||'맵',kind:d.kind||'방',w:d.w,h:d.h,org:d.org||{x:0,y:0},tiles:{},doors:(d.doors||[]).map(x=>({...x})),sit:(d.sit||[]).map(s=>({...s})),updated:d.updated||Date.now()};
+ const m={id:d.id||uid(),name:d.name,folder:d.folder||'맵',kind:d.kind||'방',w:d.w,h:d.h,org:d.org||{x:0,y:0},tiles:{},doors:(d.doors||[]).map(x=>({...x})),sit:(d.sit||[]).map(s=>({...s})),lock:d.lock||null,updated:d.updated||Date.now()};
  for(const l of TLm(m)){const a=d.tiles&&d.tiles[l.id];m.tiles[l.id]=a&&a.length===m.w*m.h?a.slice():new Array(m.w*m.h).fill('')}
  m.walk=new Uint8Array(m.w*m.h);const ws=d.walk||'';for(let i=0;i<m.w*m.h;i++)m.walk[i]=ws[i]==='1'?1:0;
  runtime(m);return m;
@@ -334,7 +334,7 @@ function setMap(m,keepView){
  try{localStorage.setItem('mbe-last',m.name)}catch(e){}
 }
 function renderMapList(){
- {let h='';MAPS.forEach((m,i)=>{h+=`<button data-i="${i}" class="${m===M?'on':''}" title="${esc(m.folder)}/${esc(m.name)} · ${m.w}×${m.h}">${esc(m.name)}${SYNC.dots(m)}</button>`});
+ {let h='';MAPS.forEach((m,i)=>{h+=`<button data-i="${i}" class="${m===M?'on':''}" title="${esc(m.folder)}/${esc(m.name)} · ${m.w}×${m.h}">${m.lock?'🔒':''}${esc(m.name)}${SYNC.dots(m)}</button>`});
   const t=$('#tmaps');t.innerHTML=h;t.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const m=MAPS[+b.dataset.i];if(m&&m!==M)setMap(m)});const on=t.querySelector('.on');on&&on.scrollIntoView({block:'nearest'})}
  $('#mapList').innerHTML=MAPS.map((m,i)=>`<button data-i="${i}" class="${m===M?'on':''}">${esc(m.name)}${SYNC.dots(m)}<small>${esc(m.folder)} · ${m.w}×${m.h}</small></button>`).join('');
 }
@@ -369,7 +369,11 @@ function applyDiff(r,k){ // k=0 before, 1 after
  if(DSEL&&!m.doors.find(d=>d.id===DSEL))DSEL=null;
  SYNC.push(m,r,k);
 }
-const PVBLOCK=()=>{if(PREV){toast('미리보기 중에는 편집할 수 없어요. 👁 미리보기를 다시 누르면 돌아가요.');return true}return false};
+function myKey(m){try{return JSON.parse(localStorage.getItem('mbe-keys')||'{}')[m.id]}catch(e){}}
+function setKey(m,h){try{const o=JSON.parse(localStorage.getItem('mbe-keys')||'{}');if(h)o[m.id]=h;else delete o[m.id];localStorage.setItem('mbe-keys',JSON.stringify(o))}catch(e){}}
+const LOCKED=m=>{m=m||M;return!!(m&&m.lock&&m.lock.h&&myKey(m)!==m.lock.h)};
+async function lockHash(m,pw){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mbe-lock|'+m.id+'|'+pw));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+let lockToastAt=0;const PVBLOCK=()=>{if(LOCKED()){if(performance.now()-lockToastAt>1500){lockToastAt=performance.now();toast(`🔒 잠긴 맵이에요${M.lock.by?' ('+M.lock.by+')':''}. 왼쪽 '잠금' 버튼에서 비밀번호를 넣으면 편집할 수 있어요.`,3500)}return true}if(PREV){toast('미리보기 중에는 편집할 수 없어요. 👁 미리보기를 다시 누르면 돌아가요.');return true}return false};
 function undo(){if(PVBLOCK())return;if(FL){if(FL.lifted){FL.x=FL.ox;FL.y=FL.oy;commitFL()}else FL=null;draw();return}if(!M.undo.length)return toast('더 되돌릴 게 없어요. (내가 한 것만 되돌려요)');const r=M.undo.pop();applyDiff(r,0);M.redo.push(r);dirty();renderOpts();draw()}
 function redo(){if(PVBLOCK())return;if(!M.redo.length)return;const r=M.redo.pop();applyDiff(r,1);M.undo.push(r);dirty();renderOpts();draw()}
 
@@ -461,14 +465,14 @@ function renderLayers(){
  applyMode();
 }
 $('#laySel').onchange=e=>{const v=e.target.value;if(v==='__new'){renderLayers();$('#addSit').onclick();return}AL=v;setVis(v,true);renderLayers();renderOpts();draw()};
-$('#layDel').onclick=()=>{const n=AL[0]==='@'?AL.slice(1):AL;ask(`"${n}" 상황 레이어를 이 맵에서 지울까요? 그린 것도 같이 지워져요.`,'지우기',()=>{M.sit=M.sit.filter(s=>s.name!==n);delete M.px[n];delete M.tiles['@'+n];delete M.cv['@'+n];AL=MODE()==='map'?'Floor':'덧칠';M.undo=[];M.redo=[];dirty();SYNC.pushFull(M);renderLayers();draw()})};
+$('#layDel').onclick=()=>{if(PVBLOCK())return;const n=AL[0]==='@'?AL.slice(1):AL;ask(`"${n}" 상황 레이어를 이 맵에서 지울까요? 그린 것도 같이 지워져요.`,'지우기',()=>{M.sit=M.sit.filter(s=>s.name!==n);delete M.px[n];delete M.tiles['@'+n];delete M.cv['@'+n];AL=MODE()==='map'?'Floor':'덧칠';M.undo=[];M.redo=[];dirty();SYNC.pushFull(M);renderLayers();draw()})};
 $('#layers').addEventListener('click',e=>{
  const v=e.target.closest('[data-v]'),dl=e.target.closest('[data-del]'),l=e.target.closest('[data-l]');
  if(dl){const n=dl.dataset.del;ask(`"${n}" 상황 레이어를 이 맵에서 지울까요? 그린 것도 같이 지워져요.`,'지우기',()=>{M.sit=M.sit.filter(s=>s.name!==n);delete M.px[n];delete M.tiles['@'+n];delete M.cv['@'+n];if(AL===n)AL='덧칠';if(AL==='@'+n)AL='Floor';M.undo=[];M.redo=[];dirty();SYNC.pushFull(M);renderLayers();draw()});return}
  if(v){const k=v.dataset.v;setVis(k,!VIS[k]);renderLayers();draw();return}
  if(l){AL=l.dataset.l;if(isTL(AL)&&(tool==='pen'))setTool('tile');if(!isTL(AL)&&tool==='tile')setTool('pen');renderLayers();renderOpts()}
 });
-$('#addSit').onclick=()=>{
+$('#addSit').onclick=()=>{if(PVBLOCK())return;
  const known=new Set();for(const m of MAPS)for(const s of m.sit)known.add(s.name);['밤','꿈'].forEach(n=>known.add(n));
  const opts=[...known].filter(n=>!M.sit.some(s=>s.name===n));
  dialog(`<h3>상황 레이어 추가</h3><p class="hint">다른 맵과 같은 이름을 쓰면 게임에서 한 번에 켜고 끌 수 있어요.</p><div class="row">${opts.map(n=>`<button data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div><label>새 이름 <input type="text" id="sitName" placeholder="예: 비"></label><div class="row"><button class="main" id="sitOk">추가</button><button data-close>취소</button></div>`,box=>{
@@ -516,7 +520,7 @@ function renderOpts(){
  q('#sm1')&&(q('#sm1').onclick=()=>setSelMode('cell'));q('#sm2')&&(q('#sm2').onclick=()=>setSelMode('dot'));
  o.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>selAction(b.dataset.a));
  q('#imgB')&&(q('#imgB').onclick=()=>q('#imgIn').click());q('#imgIn')&&(q('#imgIn').onchange=e=>{const f=e.target.files[0];if(f)pasteImage(f)});
- q('#walkAuto')&&(q('#walkAuto').onclick=()=>{begin();for(let i=0;i<M.walk.length;i++)if(M.tiles.Floor[i]&&!M.tiles.Wall[i])M.walk[i]=1;end();draw()});
+ q('#walkAuto')&&(q('#walkAuto').onclick=()=>{if(PVBLOCK())return;begin();for(let i=0;i<M.walk.length;i++)if(M.tiles.Floor[i]&&!M.tiles.Wall[i])M.walk[i]=1;end();draw()});
  q('#walkClear')&&(q('#walkClear').onclick=()=>{begin();M.walk.fill(0);end();draw()});
  const d=M.doors.find(d=>d.id===DSEL);if(tool==='door'&&d){
   q('#dName').onchange=e=>{begin();d.name=e.target.value.trim()||d.name;end();draw()};
@@ -593,7 +597,7 @@ cv.addEventListener('contextmenu',e=>e.preventDefault());
 function onDown(e){
  if(!M||TEST)return;try{cv.setPointerCapture(e.pointerId)}catch(_){}const p=toMap(e);hover=p;
  const right=e.button===2;
- if(e.button===1||e.button===2||spaceDown||tool==='hand'||PREV){{const r=cv.getBoundingClientRect();stroke={pan:true,mx:(e.clientX-r.left-ox)/z,my:(e.clientY-r.top-oy)/z}}return}
+ if(e.button===0&&!PREV&&LOCKED()&&tool!=='sel'){PVBLOCK()}if(e.button===1||e.button===2||spaceDown||tool==='hand'||PREV||LOCKED()&&tool!=='sel'){{const r=cv.getBoundingClientRect();stroke={pan:true,mx:(e.clientX-r.left-ox)/z,my:(e.clientY-r.top-oy)/z}}return}
  if(e.altKey||tool==='pick'){pick(p);return}
  stroke={tool,right,last:p,start:p};
  if(PP&&tool==='door'){if(!inMap(M,p.cx,p.cy))return;const from=PP.from,fd=from.doors.find(d=>d.id===PP.id),tm=M;let d=doorAt(tm,p.cx,p.cy);begin();if(!d){d={id:uid(),name:'문_'+from.name,x:p.cx,y:p.cy,face:defaultFace(tm,p.cx,p.cy),arrive:0,target:'',pair:''};tm.doors.push(d)}end();
@@ -668,7 +672,7 @@ function selDown(p){
  const u=selUnit(p);
  if(FL&&FL.mode===selMode&&inRect({x:FL.x,y:FL.y,w:FL.clip.w,h:FL.clip.h},u.x,u.y)){stroke.drag={fx:FL.x,fy:FL.y,u};return}
  if(FL)commitFL();
- if(SEL&&SEL.mode===selMode&&inRect(SEL,u.x,u.y)){lift();stroke.drag={fx:FL.x,fy:FL.y,u};return}
+ if(SEL&&SEL.mode===selMode&&inRect(SEL,u.x,u.y)){if(PVBLOCK()){stroke=null;return}lift();stroke.drag={fx:FL.x,fy:FL.y,u};return}
  stroke.sel={a:u};SEL={mode:selMode,x:u.x,y:u.y,w:1,h:1};
 }
 function selMove(p){const u=selUnit(p);if(stroke.drag&&FL){FL.x=stroke.drag.fx+u.x-stroke.drag.u.x;FL.y=stroke.drag.fy+u.y-stroke.drag.u.y;syncFLDoors();return}if(stroke.sel){const a=stroke.sel.a;SEL={mode:selMode,x:Math.min(a.x,u.x),y:Math.min(a.y,u.y),w:Math.abs(a.x-u.x)+1,h:Math.abs(a.y-u.y)+1}}}
@@ -751,7 +755,7 @@ function pasteImage(blob){
    put(k,v.x,v.y,f<1?'사진을 맵 크기에 맞게 줄여서 붙였어요. 범위를 먼저 고르면 그 크기에 맞춰 도트로 붙여요.':`사진을 ${AL} 레이어에 붙였어요. 범위를 먼저 고르면 그 크기에 맞춰 도트로 붙여요.`)}
  };im.src=u;
 }
-document.addEventListener('paste',e=>{if(PREV&&!(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))){e.preventDefault();PVBLOCK();return}const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;const it=[...(e.clipboardData?e.clipboardData.items:[])].find(i=>i.type.startsWith('image/'));e.preventDefault();if(it)pasteImage(it.getAsFile());else selAction('paste')});
+document.addEventListener('paste',e=>{if((PREV||LOCKED())&&!(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))){e.preventDefault();PVBLOCK();return}const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;const it=[...(e.clipboardData?e.clipboardData.items:[])].find(i=>i.type.startsWith('image/'));e.preventDefault();if(it)pasteImage(it.getAsFile());else selAction('paste')});
 wrap.addEventListener('dragover',e=>e.preventDefault());
 wrap.addEventListener('drop',e=>{e.preventDefault();if(PVBLOCK())return;const fs=[...e.dataTransfer.files];const img=fs.find(f=>f.type.startsWith('image/'));const other=fs.filter(f=>/\.(json|tscn)$/i.test(f.name));if(other.length)importFiles(other);else if(img)pasteImage(img)});
 
@@ -885,7 +889,7 @@ ${m?'<div class="hint">크기를 줄이면 오른쪽·아래쪽이 잘려요. �
 $('#newMap').onclick=()=>mapForm(null,'새 맵 만들기','만들기',v=>{const m=newMapObj(v.name,v.w,v.h,v.folder,v.kind);for(const n of knownSits())if(!m.sit.some(s=>s.name===n)){m.sit.push({name:n});m.px[n]=mk(m.w*CELL,m.h*CELL)}ensureSit(m);MAPS.push(m);m.changed=true;SYNC.pushFull(m);setMap(m);dirty();toast('새 맵을 만들었어요. 바닥 타일을 깔면 이동칸이 같이 칠해져요.')});
 function guessFolder(n){if(/^학교/.test(n)){const f=n.match(/^학교_(\d층|지하)/);return f?'학교/'+f[1]:'학교'}if(/^(길|놀이터|공터)/.test(n))return'길';if(/(카페|편의점|가게)/.test(n))return'가게';return'집'}
 function knownSits(){const s=new Set();for(const m of MAPS)for(const x of m.sit)s.add(x.name);return[...s]}
-$('#mapSet').onclick=()=>mapForm(M,'맵 설정','바꾸기',async v=>{
+$('#mapSet').onclick=()=>PVBLOCK()||mapForm(M,'맵 설정','바꾸기',async v=>{
  const old=M.name;if(v.name!==old){for(const m of MAPS)for(const d of m.doors)if(d.target===old){d.target=v.name;m.changed=true;if(d.name==='문_'+old||d.name.startsWith('문_'+old+'_'))d.name=d.name.replace('문_'+old,'문_'+v.name)}await dbDel('maps',old);M.name=v.name}
  M.folder=v.folder;M.kind=v.kind;const rs=v.w!==M.w||v.h!==M.h;if(rs)resizeMap(M,v.w,v.h);M.changed=true;dirty();if(rs)SYNC.pushFull(M);else SYNC.pushMeta(M);if(v.name!==old)for(const m of MAPS)if(m!==M)SYNC.pushDoors(m);setMap(M,true);
 });
@@ -896,7 +900,12 @@ function resizeMap(m,w,h){
  m.doors=m.doors.filter(d=>d.x<w&&d.y<h);m.w=w;m.h=h;runtime(m);redrawTiles(m);
 }
 $('#mapDup').onclick=async()=>{const d=serialize(M);d.name=uniqueName(M.name+'_복사');d.doors=d.doors.map(x=>({...x,id:uid(),target:'',pair:''}));const m=deserialize(d);for(const n in M.px){m.px[n]=mk(m.w*CELL,m.h*CELL);m.px[n].getContext('2d').drawImage(M.px[n],0,0)}MAPS.push(m);m.changed=true;SYNC.pushFull(m);setMap(m);dirty();toast('복제했어요. 복제본의 문 연결은 비워 뒀어요.')};
-$('#mapDel').onclick=()=>{if(MAPS.length<2)return toast('맵이 하나뿐이라 지울 수 없어요.');ask(`"${M.name}" 맵을 사이트에서 지울까요? 게임 폴더의 파일은 그대로 남아요.`,'지우기',async()=>{await SNAP.take(M,'지우기 전').catch(()=>{});const n=M.name;SYNC.removeMap(M);MAPS=MAPS.filter(m=>m!==M);await dbDel('maps',n);setMap(MAPS[0]);toast('지웠어요.')})};
+$('#mapLock').onclick=()=>{const m=M;
+ if(!m.lock){dialog(`<h3>🔒 이 맵 잠그기</h3><p class="hint">잠그면 비밀번호를 아는 사람만 편집할 수 있어요. 다른 사람은 보기와 걸어 보기만 돼요.</p><label>비밀번호 <input type="password" id="lkPw" autocomplete="new-password"></label><div class="row"><button class="main" id="lkOk">잠그기</button><button data-close>취소</button></div>`,b=>{b.querySelector('#lkOk').onclick=async()=>{const pw=b.querySelector('#lkPw').value;if(pw.length<2)return toast('비밀번호를 2자 이상 넣어 주세요.');const h=await lockHash(m,pw);m.lock={h,by:SYNC.name||''};setKey(m,h);closeDlg();m.changed=true;dirty();SYNC.pushMeta(m);renderMapList();toast('잠갔어요. 이 브라우저에서는 계속 편집할 수 있어요.')}});return}
+ if(!LOCKED(m)){dialog(`<h3>🔒 잠긴 맵이에요</h3><p class="hint">이 브라우저는 비밀번호를 알고 있어서 편집할 수 있어요.</p><div class="row"><button class="main" id="lkOff">잠금 풀기</button><button id="lkForget">이 브라우저에서 비밀번호 잊기</button><button data-close>닫기</button></div>`,b=>{b.querySelector('#lkOff').onclick=()=>{m.lock=null;setKey(m,null);closeDlg();m.changed=true;dirty();SYNC.pushMeta(m);renderMapList();toast('잠금을 풀었어요. 이제 누구나 편집할 수 있어요.')};b.querySelector('#lkForget').onclick=()=>{setKey(m,null);closeDlg();renderMapList();draw();toast('이 브라우저에서도 잠겼어요.')}});return}
+ dialog(`<h3>🔒 잠긴 맵이에요${m.lock.by?' ('+esc(m.lock.by)+')':''}</h3><p class="hint">비밀번호를 넣으면 이 브라우저에서 편집할 수 있어요.</p><label>비밀번호 <input type="password" id="lkPw" autocomplete="off"></label><div class="row"><button class="main" id="lkOk">열기</button><button data-close>취소</button></div>`,b=>{b.querySelector('#lkOk').onclick=async()=>{const h=await lockHash(m,b.querySelector('#lkPw').value);if(h!==m.lock.h)return toast('비밀번호가 달라요.');setKey(m,h);closeDlg();renderMapList();draw();toast('열었어요. 이제 편집할 수 있어요.')}});
+};
+$('#mapDel').onclick=()=>{if(PVBLOCK())return;if(MAPS.length<2)return toast('맵이 하나뿐이라 지울 수 없어요.');ask(`"${M.name}" 맵을 사이트에서 지울까요? 게임 폴더의 파일은 그대로 남아요.`,'지우기',async()=>{await SNAP.take(M,'지우기 전').catch(()=>{});const n=M.name;SYNC.removeMap(M);MAPS=MAPS.filter(m=>m!==M);await dbDel('maps',n);setMap(MAPS[0]);toast('지웠어요.')})};
 $('#mapList').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){if(FL)commitFL();setMap(MAPS[+b.dataset.i])}});
 $('#mapSel').onchange=e=>{if(FL)commitFL();setMap(MAPS.find(m=>m.name===e.target.value))};
 
@@ -1216,7 +1225,7 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
  },
  retry(){const q=this.queue;this.queue={};this.failed=false;if(Object.keys(q).length)this.send(q)},
  door(d){return{name:d.name,x:d.x,y:d.y,face:d.face,arrive:d.arrive||0,target:d.target||'',pair:d.pair||''}},
- meta(m){return{name:m.name,folder:m.folder,kind:m.kind,w:m.w,h:m.h,org:m.org,sit:m.sit.map(s=>s.name),updated:Date.now()}},
+ meta(m){return{name:m.name,folder:m.folder,kind:m.kind,w:m.w,h:m.h,org:m.org,sit:m.sit.map(s=>s.name),lock:m.lock||null,updated:Date.now()}},
  pushMeta(m){if(!this.on)return;this.send({['index/'+m.id]:this.meta(m)})},
  pushDoors(m){if(!this.on)return;const d={};for(const x of m.doors)d[x.id]=this.door(x);this.send({['maps/'+m.id+'/d']:Object.keys(d).length?d:null})},
  async pushFull(m){
@@ -1259,10 +1268,10 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
  onIndex(id,v){
   let m=MAPS.find(x=>x.id===id);
   if(!v){if(m){this.unlisten(id);MAPS=MAPS.filter(x=>x!==m);if(M===m&&MAPS.length)setMap(MAPS[0]);else renderMapList()}return}
-  if(!m){m=newMapObj(v.name,v.w,v.h,v.folder,v.kind);m.id=id;m.org=v.org||{x:0,y:0};for(const n of v.sit||[]){m.sit.push({name:n});m.px[n]=mk(m.w*CELL,m.h*CELL)}ensureSit(m);MAPS.push(m);MAPS.sort((a,b)=>a.folder.localeCompare(b.folder,'ko')||a.name.localeCompare(b.name,'ko'));this.listenMap(m)}
+  if(!m){m=newMapObj(v.name,v.w,v.h,v.folder,v.kind);m.id=id;m.org=v.org||{x:0,y:0};m.lock=v.lock||null;for(const n of v.sit||[]){m.sit.push({name:n});m.px[n]=mk(m.w*CELL,m.h*CELL)}ensureSit(m);MAPS.push(m);MAPS.sort((a,b)=>a.folder.localeCompare(b.folder,'ko')||a.name.localeCompare(b.name,'ko'));this.listenMap(m)}
   else{
    if(v.w!==m.w||v.h!==m.h){const keep=m===M;resizeMap(m,v.w,v.h);if(keep)redrawTiles(m)}
-   m.name=v.name;m.folder=v.folder;m.kind=v.kind;m.org=v.org||{x:0,y:0};
+   m.name=v.name;m.folder=v.folder;m.kind=v.kind;m.org=v.org||{x:0,y:0};m.lock=v.lock||null;
    const names=v.sit||[];m.sit=names.map(n=>({name:n}));for(const n of names)if(!m.px[n])m.px[n]=mk(m.w*CELL,m.h*CELL);ensureSit(m);
   }
   for(const s of m.sit)if(VIS[s.name]===undefined)setVis(s.name,false);ensureSit(m);
