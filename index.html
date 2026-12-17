@@ -127,7 +127,7 @@ body.testing #joy{display:block;position:absolute;left:50%;transform:translateX(
 <button id="btnCheck">검사</button><button id="btnIssues" title="검사 결과 보기">내용 보기</button>
 <button id="btnTest" title="T">걸어 보기</button>
 <button id="btnExport" class="main" title="Ctrl+E">현재 맵 다운로드</button>
-<button id="btnName" hidden>내 이름</button><button id="btnAdmin" title="관리자 확인">admin</button><button id="btnHelp" title="?">단축키</button>
+<button id="btnName" hidden>내 이름</button><button id="btnAdmin" title="관리자" hidden>admin ✓</button><button id="btnHelp" title="?">단축키</button>
 <span class="hbr"></span><button id="toolsBtn">☰ 맵</button><button id="sideBtn">패널 ☰</button>
 </header>
 <div id="body">
@@ -925,13 +925,9 @@ function adminDlg(title,hint,btn,fn){if(!ADMINV)return toast('관리자 비밀�
  dialog(`<h3>${title}</h3><p class="hint">${hint}</p><label>관리자 비밀번호 <input type="password" id="lkPw" autocomplete="off"></label><div class="row"><button class="main" id="lkOk">${btn}</button><button data-close>취소</button></div>`,b=>{
   const go=async()=>{if(!(await adminOK(b.querySelector('#lkPw').value)))return toast('비밀번호가 달라요.');closeDlg();fn()};
   b.querySelector('#lkOk').onclick=go;b.querySelector('#lkPw').onkeydown=e=>{if(e.key==='Enter')go()};setTimeout(()=>b.querySelector('#lkPw').focus(),50)})}
-function setAdmin(v){ADMIN=v;$('#btnAdmin').classList.toggle('on',v);$('#btnAdmin').textContent=v?'admin ✓':'admin';renderMapList();draw()}
-$('#btnAdmin').onclick=()=>{if(ADMIN){ask('관리자 인증을 끝낼까요?','끝내기',()=>{setAdmin(false);toast('관리자 인증을 끝냈어요.')});return}
- adminDlg('관리자 확인','이 창을 닫거나 새로고침하기 전까지 관리자로 인증돼요. 그동안 맵을 바로 잠그고 풀 수 있고, 잠긴 맵도 편집할 수 있어요.','확인',()=>{setAdmin(true);toast('관리자로 인증됐어요.')})};
-$('#mapLock').onclick=()=>{const m=M;
- if(ADMIN)return setLock(m,!m.lock);
- adminDlg(`🔒 ${m.lock?'잠금 풀기':'맵 잠그기'}`,`"${esc(m.name)}" 맵을 ${m.lock?'풀려면':'잠그려면'} 관리자 비밀번호를 넣어 주세요.`,m.lock?'풀기':'잠그기',()=>setLock(m,!m.lock));
-};
+function setAdmin(v){ADMIN=v;$('#btnAdmin').classList.toggle('on',v);renderMapList();draw()}
+$('#btnAdmin').onclick=()=>toast(ADMIN?'관리자 계정으로 로그인했어요. 맵 잠금·풀기, 잠긴 맵 편집, 캐릭터 시트 바꾸기를 할 수 있어요.':'관리자 계정이 아니에요.',4000);
+$('#mapLock').onclick=()=>{if(!ADMIN)return toast('맵 잠금은 관리자 계정만 할 수 있어요.');setLock(M,!M.lock)};
 $('#mapDel').onclick=()=>{if(PVBLOCK())return;if(MAPS.length<2)return toast('맵이 하나뿐이라 지울 수 없어요.');ask(`"${M.name}" 맵을 사이트에서 지울까요? 게임 폴더의 파일은 그대로 남아요.`,'지우기',async()=>{await SNAP.take(M,'지우기 전').catch(()=>{});const n=M.name;SYNC.removeMap(M);MAPS=MAPS.filter(m=>m!==M);await dbDel('maps',n);setMap(MAPS[0]);toast('지웠어요.')})};
 $('#mapList').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){if(FL)commitFL();setMap(MAPS[+b.dataset.i])}});
 $('#mapSel').onchange=e=>{if(FL)commitFL();setMap(MAPS.find(m=>m.name===e.target.value))};
@@ -1414,6 +1410,7 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
    if(prof.cc!==undefined){MYCC=Array.isArray(prof.cc)?prof.cc:null;try{localStorage.setItem('mbe-cc',JSON.stringify(MYCC))}catch(e){}}
    if(signup.code){const tries=[signup.code];if(/^\d+$/.test(signup.code))tries.push(Number(signup.code));for(const t of tries){try{await FB.set(this.r('members/'+this.me),t);break}catch(e){}}}
    try{await FB.update(this.r('users/'+this.me),{name:this.name,id:this.uid,color:this.color})}catch(e){}
+   try{const a=(await tmo(FB.get(this.r('admins/'+this.me)),8000,'x')).val();if(a===true){setAdmin(true);$('#btnAdmin').hidden=false}}catch(e){}
    let member=false;try{member=(await tmo(FB.get(this.r('members/'+this.me)),10000,'데이터베이스에 연결이 안 돼요')).exists()}catch(e){if(/연결/.test(e.message))throw e}
    if(!member){const ok=await this.askCode();if(!ok)throw new Error('팀 암호를 넣지 않았어요');}
    const idx=(await Promise.race([FB.get(this.r('index')),new Promise((_,j)=>setTimeout(()=>j(new Error('데이터베이스에 연결이 안 돼요')),10000))])).val();
@@ -1452,7 +1449,7 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
   });
   $('#dlg').dataset.lock='1';
  })},
- askName(){dialog(`<h3>내 정보${this.uid?' · 아이디 '+esc(this.uid):''}</h3><label>이름 <input type="text" id="nmIn" value="${esc(this.name)}" maxlength="12"></label><div class="row">${PCOL.map(c=>`<button data-col="${c}" style="background:${c};width:36px" aria-label="색 ${c}">${c===this.color?'✓':''}</button>`).join('')}</div><h3 style="margin-top:14px">내 캐릭터 색</h3><div class="row" style="align-items:center;flex-wrap:nowrap"><canvas id="ccPv" width="96" height="48" style="width:192px;height:96px;image-rendering:pixelated;background:#2a2a2a;border-radius:6px;flex:0 0 auto"></canvas><div style="display:grid;grid-template-columns:auto auto;gap:4px 8px;align-items:center">${CHARG.map((n,i)=>`<span>${n}</span><input type="color" data-cc="${i}" value="${(MYCC&&MYCC[i])||(CHAR?CHAR.base[i]:'#888888')}">`).join('')}<span></span><button id="ccReset">원래 색</button></div></div><div class="row"><button id="lgOut">로그아웃</button></div>${ADMIN?`<div class="row"><button id="chUp">캐릭터 시트 바꾸기 (admin)</button><button id="chDown">시트 받기</button></div><p class="hint">시트는 32×48 칸, 가로 3칸(걷기) × 세로 4줄(아래·위·왼쪽·오른쪽)이에요. 초록 계열은 머리카락, 빨강 계열은 윗옷, 파랑 계열은 바지로 색이 바뀌어요.</p>`:''}<div class="row"><button class="main" id="nmOk">확인</button></div>`,b=>{
+ askName(){dialog(`<h3>내 정보${this.uid?' · 아이디 '+esc(this.uid):''}</h3><p class="hint" style="user-select:all">고유번호: ${esc(this.me||'')}</p><label>이름 <input type="text" id="nmIn" value="${esc(this.name)}" maxlength="12"></label><div class="row">${PCOL.map(c=>`<button data-col="${c}" style="background:${c};width:36px" aria-label="색 ${c}">${c===this.color?'✓':''}</button>`).join('')}</div><h3 style="margin-top:14px">내 캐릭터 색</h3><div class="row" style="align-items:center;flex-wrap:nowrap"><canvas id="ccPv" width="96" height="48" style="width:192px;height:96px;image-rendering:pixelated;background:#2a2a2a;border-radius:6px;flex:0 0 auto"></canvas><div style="display:grid;grid-template-columns:auto auto;gap:4px 8px;align-items:center">${CHARG.map((n,i)=>`<span>${n}</span><input type="color" data-cc="${i}" value="${(MYCC&&MYCC[i])||(CHAR?CHAR.base[i]:'#888888')}">`).join('')}<span></span><button id="ccReset">원래 색</button></div></div><div class="row"><button id="lgOut">로그아웃</button></div>${ADMIN?`<div class="row"><button id="chUp">캐릭터 시트 바꾸기 (admin)</button><button id="chDown">시트 받기</button></div><p class="hint">시트는 32×48 칸, 가로 3칸(걷기) × 세로 4줄(아래·위·왼쪽·오른쪽)이에요. 초록 계열은 머리카락, 빨강 계열은 윗옷, 파랑 계열은 바지로 색이 바뀌어요.</p>`:''}<div class="row"><button class="main" id="nmOk">확인</button></div>`,b=>{
   let cc=MYCC?[...MYCC]:[null,null,null];const pv=()=>{const c=b.querySelector('#ccPv'),g=c.getContext('2d');g.clearRect(0,0,96,48);g.imageSmoothingEnabled=false;const k=charFor(cc);if(k)for(let i=0;i<3;i++)g.drawImage(k,32,[0,2,3][i]*48,32,48,i*32,0,32,48)};pv();
   b.querySelectorAll('[data-cc]').forEach(x=>x.oninput=()=>{cc[+x.dataset.cc]=x.value;pv()});
   b.querySelector('#ccReset').onclick=()=>{cc=[null,null,null];b.querySelectorAll('[data-cc]').forEach(x=>x.value=CHAR?CHAR.base[+x.dataset.cc]:'#888888');pv()};
