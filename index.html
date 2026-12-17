@@ -490,7 +490,7 @@ function renderOpts(){
   h+=`<div class="row"><input type="color" id="colIn" value="${COL}" aria-label="색"><span>굵기</span><input type="number" id="bsIn" min="1" max="32" value="${BS}"><span class="hint">[ ] 키로 조절</span></div><div id="colors">${RECENT.map(c=>`<i style="background:${c}" data-c="${c}" title="${c}"></i>`).join('')}</div><div class="hint" style="margin-top:6px">도트는 덧칠이나 상황 레이어에 그려져요.</div>`;
  }
  if(tool==='sel')h+=`<div class="hint">${selMode==='cell'?'맵 편집: 칸 단위로 골라요. 보이는 레이어 전부(타일·도트·이동칸)를 같이 다루고, 끌어서 옮기면 문도 따라가요.':'도트 편집: 점 단위로 골라요. 붙이면 지금 도트 레이어에 들어가요.'} 선택 안을 끌면 옮겨져요.</div><div class="row"><button data-a="copy">복사</button><button data-a="cut">잘라내기</button><button data-a="paste">붙여넣기</button><button data-a="flip">좌우반전</button><button data-a="flipv">상하반전</button><button data-a="del">지우기</button><button data-a="done">확정</button></div><div class="row"><button id="imgB">사진 붙여넣기 (Ctrl+V, 끌어놓기)</button><input type="file" id="imgIn" accept="image/*" hidden></div>`;
- if(tool==='walk')h+=`<div class="hint">끌면 이동칸 추가, Shift를 누른 채 끌면 빼기. 초록 칸 위로만 걸을 수 있어요.</div><div class="row"><button id="walkAuto">바닥 타일 있는 칸을 전부 이동칸으로</button><button id="walkClear">이동칸 모두 지우기</button></div>`;
+ if(tool==='walk')h+=`<div class="hint">빈 칸을 누르면 생기고, 이동칸을 누르면 지워져요. 끌면 처음 누른 칸을 따라 계속 칠하거나 지워요. 초록 칸 위로만 걸을 수 있어요.</div><div class="row"><button id="walkAuto">바닥 타일 있는 칸을 전부 이동칸으로</button><button id="walkClear">이동칸 모두 지우기</button></div>`;
  if(tool==='door'){
   const d=M.doors.find(d=>d.id===DSEL);
   if(!d)h+=`<div class="hint">칸을 누르면 문을 놓아요. 문을 끌면 옮겨져요. 문이 있는 칸을 누르면 지우거나 하나 더 놓을 수 있어요. 이동칸 위(바닥)에 두면 그 칸에서 문 방향키를 잠깐 누를 때, 벽 칸에 두면 그 벽 쪽으로 방향키를 잠깐 누를 때 넘어가요.</div>`;
@@ -604,7 +604,7 @@ function onDown(e){
    if(tool==='erase'&&isTL(AL)){begin();setTile(M,AL,p.cx,p.cy,'');break}
    begin();if(tool==='pen'&&DBR){dbrStamp(p.ix,p.iy);stroke.dbr={x:p.ix,y:p.iy,lx:p.ix,ly:p.iy};break}dab(p.ix,p.iy,right||tool==='erase');break;
   case 'fill':begin();fill(p,right);end();stroke=null;break;
-  case 'walk':if(!inMap(M,p.cx,p.cy))return;begin();stroke.val=e.pointerType==='touch'?(M.walk[I(M,p.cx,p.cy)]?0:1):(right||e.shiftKey)?0:1;M.walk[I(M,p.cx,p.cy)]=stroke.val;break;
+  case 'walk':if(!inMap(M,p.cx,p.cy))return;begin();stroke.val=e.shiftKey?0:(M.walk[I(M,p.cx,p.cy)]?0:1);M.walk[I(M,p.cx,p.cy)]=stroke.val;break;
   case 'door':{if(!inMap(M,p.cx,p.cy))return;let d=doorAt(M,p.cx,p.cy);begin();
    if(right){if(d){M.doors=M.doors.filter(x=>x!==d);if(DSEL===d.id)DSEL=null}end();renderOpts();stroke=null;break}
    stroke.door=d||null;stroke.cell={x:p.cx,y:p.cy};stroke.moved=false;stroke.sx=e.clientX;stroke.sy=e.clientY;break}
