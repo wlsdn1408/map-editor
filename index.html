@@ -1410,7 +1410,7 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
    if(prof.cc!==undefined){MYCC=Array.isArray(prof.cc)?prof.cc:null;try{localStorage.setItem('mbe-cc',JSON.stringify(MYCC))}catch(e){}}
    if(signup.code){const tries=[signup.code];if(/^\d+$/.test(signup.code))tries.push(Number(signup.code));for(const t of tries){try{await FB.set(this.r('members/'+this.me),t);break}catch(e){}}}
    try{await FB.update(this.r('users/'+this.me),{name:this.name,id:this.uid,color:this.color})}catch(e){}
-   try{const a=(await tmo(FB.get(this.r('admins/'+this.me)),8000,'x')).val();if(a===true){setAdmin(true);$('#btnAdmin').hidden=false}}catch(e){}
+   try{const a=(await tmo(FB.get(this.r('admins/'+this.me)),8000,'x')).val();let b=null;try{b=(await tmo(FB.get(this.r('admin')),8000,'x')).val()}catch(e){}if(a===true||b===this.me||(b&&typeof b==='object'&&b[this.me]===true)){setAdmin(true);$('#btnAdmin').hidden=false}}catch(e){}
    let member=false;try{member=(await tmo(FB.get(this.r('members/'+this.me)),10000,'데이터베이스에 연결이 안 돼요')).exists()}catch(e){if(/연결/.test(e.message))throw e}
    if(!member){const ok=await this.askCode();if(!ok)throw new Error('팀 암호를 넣지 않았어요');}
    const idx=(await Promise.race([FB.get(this.r('index')),new Promise((_,j)=>setTimeout(()=>j(new Error('데이터베이스에 연결이 안 돼요')),10000))])).val();
