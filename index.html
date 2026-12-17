@@ -572,6 +572,7 @@ $('#addSheet').onclick=()=>$('#sheetIn').click();
 $('#sheetIn').onchange=async e=>{for(const f of e.target.files)await sheetFromFile(f);e.target.value=''};
 
 /* ---------- canvas input ---------- */
+function eraseCell(x,y){if(!inMap(M,x,y))return;setTile(M,AL,x,y,'');const L=pxOf(AL),c=L&&M.px[L];if(c){touch(L,x*CELL,y*CELL,(x+1)*CELL,(y+1)*CELL);c.getContext('2d').clearRect(x*CELL,y*CELL,CELL,CELL);dirty()}}
 function curPxLayer(){return isTL(AL)?pxOf(AL):AL}
 function line(x0,y0,x1,y1,fn){const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy;for(let i=0;i<5000;i++){fn(x0,y0);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}}
 let DBR=null;// 맵에서 복사한 도트 붓
@@ -606,7 +607,7 @@ function onDown(e){
  switch(tool){
   case 'tile':if(!isTL(AL))return toast('타일은 타일 레이어(바닥·벽 등)에 깔아요.');begin();if(right)setTile(M,AL,p.cx,p.cy,'');else placeStamp(p.cx,p.cy);break;
   case 'pen':case 'erase':
-   if(tool==='erase'&&isTL(AL)){begin();setTile(M,AL,p.cx,p.cy,'');break}
+   if(tool==='erase'&&isTL(AL)){begin();eraseCell(p.cx,p.cy);break}
    begin();if(tool==='pen'&&DBR){dbrStamp(p.ix,p.iy);stroke.dbr={x:p.ix,y:p.iy,lx:p.ix,ly:p.iy};break}dab(p.ix,p.iy,right||tool==='erase');break;
   case 'fill':begin();fill(p,right);end();stroke=null;break;
   case 'walk':if(!inMap(M,p.cx,p.cy))return;begin();stroke.val=e.shiftKey?0:(M.walk[I(M,p.cx,p.cy)]?0:1);M.walk[I(M,p.cx,p.cy)]=stroke.val;break;
@@ -626,7 +627,7 @@ let LMV=null,lastTouch=false;cv.addEventListener('pointerdown',e=>{lastTouch=e.p
  const l=stroke.last;
  switch(stroke.tool){
   case 'tile':if(p.cx!==l.cx||p.cy!==l.cy){if(stroke.right)line(l.cx,l.cy,p.cx,p.cy,(x,y)=>setTile(M,AL,x,y,''));else{const s=stroke.start;const [W,H]=stampDims();const ax=s.cx+Math.floor((p.cx-s.cx)/W)*W,ay=s.cy+Math.floor((p.cy-s.cy)/H)*H;placeStamp(ax,ay)}}break;
-  case 'pen':case 'erase':if(stroke.tool==='erase'&&isTL(AL)){line(l.cx,l.cy,p.cx,p.cy,(x,y)=>setTile(M,AL,x,y,''));break}if(stroke.dbr){const d=stroke.dbr,w=DBR.width,h=DBR.height,ax=d.x+Math.round((p.ix-d.x)/w)*w,ay=d.y+Math.round((p.iy-d.y)/h)*h;if(ax!==d.lx||ay!==d.ly){d.lx=ax;d.ly=ay;dbrStamp(ax,ay)}break}line(l.ix,l.iy,p.ix,p.iy,(x,y)=>dab(x,y,stroke.right||stroke.tool==='erase'));break;
+  case 'pen':case 'erase':if(stroke.tool==='erase'&&isTL(AL)){line(l.cx,l.cy,p.cx,p.cy,(x,y)=>eraseCell(x,y));break}if(stroke.dbr){const d=stroke.dbr,w=DBR.width,h=DBR.height,ax=d.x+Math.round((p.ix-d.x)/w)*w,ay=d.y+Math.round((p.iy-d.y)/h)*h;if(ax!==d.lx||ay!==d.ly){d.lx=ax;d.ly=ay;dbrStamp(ax,ay)}break}line(l.ix,l.iy,p.ix,p.iy,(x,y)=>dab(x,y,stroke.right||stroke.tool==='erase'));break;
   case 'walk':line(l.cx,l.cy,p.cx,p.cy,(x,y)=>{if(inMap(M,x,y))M.walk[I(M,x,y)]=stroke.val});break;
   case 'door':if(stroke.door&&!stroke.moved&&LMV&&Math.hypot(LMV.clientX-stroke.sx,LMV.clientY-stroke.sy)<14)break;if(stroke.door&&inMap(M,p.cx,p.cy)&&(p.cx!==stroke.door.x||p.cy!==stroke.door.y)){stroke.moved=true;stroke.door.x=p.cx;stroke.door.y=p.cy;DSEL=stroke.door.id}break;
   case 'sel':selMove(p);break;
