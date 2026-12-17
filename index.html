@@ -1401,13 +1401,19 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
  async start(){
   if(typeof FB==='undefined'||location.protocol==='file:')return false;
   try{
-   const app=FB.initializeApp(FBCFG);const auth=FB.getAuth(app);
-   const cred=await Promise.race([FB.signInAnonymously(auth),new Promise((_,j)=>setTimeout(()=>j(new Error('시간 초과')),12000))]);
-   this.me=cred.user.uid;this.db=FB.getDatabase(app);
-   try{this.name=localStorage.getItem('mbe-name')||'';this.color=localStorage.getItem('mbe-color')||''}catch(e){}
-   if(!this.color){this.color=PCOL[Math.floor(Math.random()*PCOL.length)];try{localStorage.setItem('mbe-color',this.color)}catch(e){}}
-   if(!this.name)this.name='손님'+Math.floor(Math.random()*90+10);
+   const app=FB.initializeApp(FBCFG);const auth=FB.getAuth(app);this.auth=auth;this.db=FB.getDatabase(app);
    const tmo=(p,ms,msg)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error(msg)),ms))]);
+   try{await FB.setPersistence(auth,FB.browserSessionPersistence)}catch(e){}
+   let user=await tmo(new Promise(r=>{const u=FB.onAuthStateChanged(auth,x=>{u&&u();r(x)})}),12000,'시간 초과');
+   if(user&&user.isAnonymous){try{await FB.signOut(auth)}catch(e){}user=null}
+   const signup={};if(!user)user=await this.login(signup);
+   this.me=user.uid;
+   let prof=null;try{prof=(await tmo(FB.get(this.r('users/'+this.me)),10000,'데이터베이스에 연결이 안 돼요')).val()}catch(e){if(/연결/.test(e.message))throw e}
+   if(!prof||typeof prof!=='object')prof={name:signup.name||(user.email||'').split('@')[0],id:(user.email||'').split('@')[0]};
+   this.name=prof.name||'이름없음';this.color=prof.color||PCOL[Math.floor(Math.random()*PCOL.length)];this.uid=prof.id||'';
+   if(prof.cc!==undefined){MYCC=Array.isArray(prof.cc)?prof.cc:null;try{localStorage.setItem('mbe-cc',JSON.stringify(MYCC))}catch(e){}}
+   if(signup.code){const tries=[signup.code];if(/^\d+$/.test(signup.code))tries.push(Number(signup.code));for(const t of tries){try{await FB.set(this.r('members/'+this.me),t);break}catch(e){}}}
+   try{await FB.update(this.r('users/'+this.me),{name:this.name,id:this.uid,color:this.color})}catch(e){}
    let member=false;try{member=(await tmo(FB.get(this.r('members/'+this.me)),10000,'데이터베이스에 연결이 안 돼요')).exists()}catch(e){if(/연결/.test(e.message))throw e}
    if(!member){const ok=await this.askCode();if(!ok)throw new Error('팀 암호를 넣지 않았어요');}
    const idx=(await Promise.race([FB.get(this.r('index')),new Promise((_,j)=>setTimeout(()=>j(new Error('데이터베이스에 연결이 안 돼요')),10000))])).val();
@@ -1420,24 +1426,41 @@ const SYNC={on:false,db:null,me:null,name:'',color:'',others:{},lp:new Map(),sub
   }catch(e){this.on=false;toast('같이 편집 연결 실패: '+(e.message||e)+' · 혼자 편집으로 열었어요.',7000);return false}
  },
  listenIndex(){const rf=this.r('index');FB.onChildAdded(rf,s=>this.onIndex(s.key,s.val()));FB.onChildChanged(rf,s=>this.onIndex(s.key,s.val()));FB.onChildRemoved(rf,s=>this.onIndex(s.key,null))},
+ idEmail(id){return id.toLowerCase()+'@map-editor.app'},
+ async logout(){try{await FB.signOut(this.auth)}catch(e){}location.reload()},
+ login(out){return new Promise(res=>{
+  const show=mode=>{dialog(mode==='in'?`<h3>로그인</h3><label>아이디 <input type="text" id="lgId" autocomplete="username" maxlength="20"></label><label>비밀번호 <input type="password" id="lgPw" autocomplete="current-password"></label><div class="hint" id="lgMsg" style="color:#e5484d"></div><div class="row"><button class="main" id="lgOk">로그인</button><button id="lgSw">회원가입</button></div>`
+   :`<h3>회원가입</h3><label>이름 <input type="text" id="lgNm" maxlength="12" placeholder="캐릭터 위에 보일 이름"></label><label>아이디 <input type="text" id="lgId" autocomplete="username" maxlength="20" placeholder="영문·숫자 3~20자"></label><label>비밀번호 <input type="password" id="lgPw" autocomplete="new-password" placeholder="6자 이상"></label><label>팀 암호 <input type="password" id="lgCd" autocomplete="off"></label><div class="hint" id="lgMsg" style="color:#e5484d"></div><div class="row"><button class="main" id="lgOk">가입하기</button><button id="lgSw">로그인으로</button></div>`,b=>{
+   const q=k=>b.querySelector(k),msg=t=>q('#lgMsg').textContent=t;
+   const err=e=>{const c=e.code||'';msg(/email-already-in-use/.test(c)?'이미 있는 아이디예요.':/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)?'아이디 또는 비밀번호가 달라요.':/weak-password/.test(c)?'비밀번호는 6자 이상이어야 해요.':/operation-not-allowed/.test(c)?'아직 회원가입을 쓸 수 없어요. 관리자가 Firebase에서 이메일/비밀번호 로그인을 켜야 해요.':/too-many-requests/.test(c)?'너무 많이 시도했어요. 잠시 뒤 다시 해 주세요.':/network/.test(c)?'인터넷 연결을 확인해 주세요.':'안 됐어요: '+(e.message||c))};
+   const go=async()=>{const id=q('#lgId').value.trim(),pw=q('#lgPw').value;if(!/^[A-Za-z0-9_]{3,20}$/.test(id))return msg('아이디는 영문·숫자·_ 3~20자예요.');if(!pw)return msg('비밀번호를 넣어 주세요.');
+    q('#lgOk').disabled=true;msg('');
+    try{let cr;if(mode==='in')cr=await FB.signInWithEmailAndPassword(this.auth,this.idEmail(id),pw);
+     else{const nm=q('#lgNm').value.trim(),cd=q('#lgCd').value.trim();if(!nm){q('#lgOk').disabled=false;return msg('이름을 넣어 주세요.')}if(!cd){q('#lgOk').disabled=false;return msg('팀 암호를 넣어 주세요.')}if(pw.length<6){q('#lgOk').disabled=false;return msg('비밀번호는 6자 이상이어야 해요.')}
+      cr=await FB.createUserWithEmailAndPassword(this.auth,this.idEmail(id),pw);out.name=nm;out.code=cd;try{await FB.set(this.r('users/'+cr.user.uid),{name:nm,id:id.toLowerCase(),at:Date.now()})}catch(e){}}
+     delete $('#dlg').dataset.lock;closeDlg();res(cr.user)}catch(e){q('#lgOk').disabled=false;err(e)}};
+   q('#lgOk').onclick=go;b.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')go()}));q('#lgSw').onclick=()=>show(mode==='in'?'up':'in');setTimeout(()=>q(mode==='in'?'#lgId':'#lgNm').focus(),50)});$('#dlg').dataset.lock='1'};
+  show('in');
+ })},
  askCode(){return new Promise(res=>{
-  dialog(`<h3>팀 암호</h3><p class="hint">같이 편집하는 사람만 들어올 수 있어요. 암호는 이 브라우저에서 한 번만 넣으면 돼요.</p><label>암호 <input type="password" id="cdIn" autocomplete="off"></label><div class="hint" id="cdMsg" style="color:#e5484d"></div><div class="row"><button class="main" id="cdOk">들어가기</button><button id="cdNo">혼자 편집으로 열기</button></div>`,b=>{
+  dialog(`<h3>팀 암호</h3><p class="hint">같이 편집하는 사람만 들어올 수 있어요. 이 계정으로 한 번만 넣으면 돼요.</p><label>암호 <input type="password" id="cdIn" autocomplete="off"></label><div class="hint" id="cdMsg" style="color:#e5484d"></div><div class="row"><button class="main" id="cdOk">들어가기</button><button id="cdNo">로그아웃</button></div>`,b=>{
    const go=async()=>{const v=b.querySelector('#cdIn').value.trim();if(!v)return;const tries=[v];if(/^\d+$/.test(v))tries.push(Number(v));
     for(const t of tries){try{await FB.set(this.r('members/'+this.me),t);delete $('#dlg').dataset.lock;closeDlg();res(true);return}catch(e){}}
     b.querySelector('#cdMsg').textContent='암호가 맞지 않아요.'};
    b.querySelector('#cdOk').onclick=go;b.querySelector('#cdIn').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
-   b.querySelector('#cdNo').onclick=()=>{delete $('#dlg').dataset.lock;closeDlg();res(false)};
+   b.querySelector('#cdNo').onclick=()=>this.logout();
   });
   $('#dlg').dataset.lock='1';
  })},
- askName(){dialog(`<h3>같이 편집할 때 보일 이름</h3><label>이름 <input type="text" id="nmIn" value="${esc(this.name)}" maxlength="12"></label><div class="row">${PCOL.map(c=>`<button data-col="${c}" style="background:${c};width:36px" aria-label="색 ${c}">${c===this.color?'✓':''}</button>`).join('')}</div><h3 style="margin-top:14px">내 캐릭터 색</h3><div class="row" style="align-items:center;flex-wrap:nowrap"><canvas id="ccPv" width="96" height="48" style="width:192px;height:96px;image-rendering:pixelated;background:#2a2a2a;border-radius:6px;flex:0 0 auto"></canvas><div style="display:grid;grid-template-columns:auto auto;gap:4px 8px;align-items:center">${CHARG.map((n,i)=>`<span>${n}</span><input type="color" data-cc="${i}" value="${(MYCC&&MYCC[i])||(CHAR?CHAR.base[i]:'#888888')}">`).join('')}<span></span><button id="ccReset">원래 색</button></div></div>${ADMIN?`<div class="row"><button id="chUp">캐릭터 시트 바꾸기 (admin)</button><button id="chDown">시트 받기</button></div><p class="hint">시트는 32×48 칸, 가로 3칸(걷기) × 세로 4줄(아래·위·왼쪽·오른쪽)이에요. 초록 계열은 머리카락, 빨강 계열은 윗옷, 파랑 계열은 바지로 색이 바뀌어요.</p>`:''}<div class="row"><button class="main" id="nmOk">확인</button></div>`,b=>{
+ askName(){dialog(`<h3>내 정보${this.uid?' · 아이디 '+esc(this.uid):''}</h3><label>이름 <input type="text" id="nmIn" value="${esc(this.name)}" maxlength="12"></label><div class="row">${PCOL.map(c=>`<button data-col="${c}" style="background:${c};width:36px" aria-label="색 ${c}">${c===this.color?'✓':''}</button>`).join('')}</div><h3 style="margin-top:14px">내 캐릭터 색</h3><div class="row" style="align-items:center;flex-wrap:nowrap"><canvas id="ccPv" width="96" height="48" style="width:192px;height:96px;image-rendering:pixelated;background:#2a2a2a;border-radius:6px;flex:0 0 auto"></canvas><div style="display:grid;grid-template-columns:auto auto;gap:4px 8px;align-items:center">${CHARG.map((n,i)=>`<span>${n}</span><input type="color" data-cc="${i}" value="${(MYCC&&MYCC[i])||(CHAR?CHAR.base[i]:'#888888')}">`).join('')}<span></span><button id="ccReset">원래 색</button></div></div><div class="row"><button id="lgOut">로그아웃</button></div>${ADMIN?`<div class="row"><button id="chUp">캐릭터 시트 바꾸기 (admin)</button><button id="chDown">시트 받기</button></div><p class="hint">시트는 32×48 칸, 가로 3칸(걷기) × 세로 4줄(아래·위·왼쪽·오른쪽)이에요. 초록 계열은 머리카락, 빨강 계열은 윗옷, 파랑 계열은 바지로 색이 바뀌어요.</p>`:''}<div class="row"><button class="main" id="nmOk">확인</button></div>`,b=>{
   let cc=MYCC?[...MYCC]:[null,null,null];const pv=()=>{const c=b.querySelector('#ccPv'),g=c.getContext('2d');g.clearRect(0,0,96,48);g.imageSmoothingEnabled=false;const k=charFor(cc);if(k)for(let i=0;i<3;i++)g.drawImage(k,32,[0,2,3][i]*48,32,48,i*32,0,32,48)};pv();
   b.querySelectorAll('[data-cc]').forEach(x=>x.oninput=()=>{cc[+x.dataset.cc]=x.value;pv()});
   b.querySelector('#ccReset').onclick=()=>{cc=[null,null,null];b.querySelectorAll('[data-cc]').forEach(x=>x.value=CHAR?CHAR.base[+x.dataset.cc]:'#888888');pv()};
   const up=b.querySelector('#chUp');if(up)up.onclick=()=>{const fi=document.createElement('input');fi.type='file';fi.accept='image/png';fi.onchange=async()=>{const f=fi.files[0];if(!f)return;const img=await blobToImg(f);if(img.width!==96||img.height!==192)return toast(`시트 크기가 ${img.width}×${img.height}이에요. 96×192(32×48 칸 3×4)여야 해요.`,5000);setChar(img);pv();const url=await blobToDataURL(f);if(SYNC.on)FB.set(SYNC.r('char'),{data:url,by:SYNC.name,at:Date.now()});toast('캐릭터 시트를 바꿨어요. 모두에게 적용돼요.')};fi.click()};
   const dn=b.querySelector('#chDown');if(dn)dn.onclick=async()=>{if(!CHAR)return;await saveFile('player_32x48.png',await cvToBlob(CHAR.img),'받았어요.')};
+  b.querySelector('#lgOut').onclick=()=>this.logout();
   b.querySelectorAll('[data-col]').forEach(x=>x.onclick=()=>{this.color=x.dataset.col;b.querySelectorAll('[data-col]').forEach(y=>y.textContent=y===x?'✓':'')});
-  b.querySelector('#nmOk').onclick=()=>{const n=b.querySelector('#nmIn').value.trim();if(n)this.name=n;MYCC=cc.some(Boolean)?cc:null;try{localStorage.setItem('mbe-cc',JSON.stringify(MYCC))}catch(e){}draw();try{localStorage.setItem('mbe-name',this.name);localStorage.setItem('mbe-color',this.color)}catch(e){}this.last='';this.pres();this.stat();closeDlg()}})}
+  b.querySelector('#nmOk').onclick=()=>{const n=b.querySelector('#nmIn').value.trim();if(n)this.name=n;MYCC=cc.some(Boolean)?cc:null;try{localStorage.setItem('mbe-cc',JSON.stringify(MYCC))}catch(e){}draw();if(this.on&&this.me)FB.update(this.r('users/'+this.me),{name:this.name,color:this.color,cc:MYCC||null}).catch(()=>{});this.last='';this.pres();this.stat();closeDlg()}})}
 };
 
 /* ---------- 기록(스냅샷) ---------- */
@@ -1495,7 +1518,6 @@ window.MBE={SYNC,SNAP,get M(){return M},get MAPS(){return MAPS},bgTscn,starterTs
   }
   SYNC.listenIndex();try{FB.onValue(SYNC.r('char'),async x=>{const v=x.val();if(v&&typeof v.data==='string'){try{setChar(await blobToImg(dataURLToBlob(v.data)))}catch(e){}}})}catch(e){}try{FB.onValue(SYNC.r('admin'),x=>gotAdminH(x.val()))}catch(e){}
   await new Promise(r=>setTimeout(r,400));
-  if(!localStorage.getItem('mbe-name'))setTimeout(()=>SYNC.askName(),600);
  }else{
   for(const m of local)MAPS.push(m);
   if(!MAPS.length){const m=newMapObj('새맵',20,15,'집','방');m.sit.push({name:'밤'});m.px['밤']=mk(m.w*CELL,m.h*CELL);ensureSit(m);MAPS.push(m);m.changed=true}
