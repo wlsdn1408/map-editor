@@ -99,6 +99,37 @@ aside{right:0;transform:translateX(105%)}aside.open{transform:none}
 #scrim{position:fixed;inset:0;background:#0006;z-index:14}
 }
 #scrim[hidden]{display:none}
+#seBar,#sePanel{display:none}
+body.se #seBar{display:block;cursor:col-resize;background:var(--line);touch-action:none;position:relative}
+body.se #seBar::after{content:'';position:absolute;left:1px;right:1px;top:50%;height:40px;margin-top:-20px;border-radius:3px;background:var(--acc);opacity:.7}
+body.se #sePanel>*{flex-shrink:0}
+body.se #sePanel{display:flex;flex-direction:column;gap:8px;background:var(--panel);overflow:auto;padding:8px 10px 16px;min-height:0}
+@media(min-width:901px){body.se #body{grid-template-columns:minmax(0,1fr) 8px var(--seW,520px)}body.se #tools,body.se aside{display:none}}
+#sePanel .seHead{display:flex;gap:6px;align-items:center;flex-wrap:wrap;position:sticky;top:-8px;background:var(--panel);z-index:2;padding:4px 0}
+#sePanel .seHead b{font-size:15px}#seInfo{flex:1 1 120px;font-size:12px}
+#seWrap{border:1px solid var(--line);border-radius:6px;overflow:auto;max-height:55vh;min-height:120px;touch-action:none;background:var(--soft);padding:6px}
+#seCv{image-rendering:pixelated;display:block;margin:auto;cursor:crosshair}
+.seTools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.seTools button{min-height:38px;font-size:12px;padding:0 2px}
+#sePal{display:grid;grid-template-columns:repeat(16,1fr);gap:3px}#sePal i{display:block;aspect-ratio:1;border-radius:3px;border:1px solid var(--line);cursor:pointer}#sePal i.on{outline:2px solid var(--acc)}
+#sePrev{background:#7a6046;border-radius:6px;padding:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}#sePrev canvas{image-rendering:pixelated;max-width:100%}
+#seList{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:4px;max-height:340px;overflow:auto}
+#seList button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px;font-size:11px;line-height:1.2;word-break:keep-all;min-height:0}
+#seList canvas{max-width:56px;max-height:56px;image-rendering:pixelated}
+#seOvW{overflow:auto;max-height:340px;border:1px solid var(--line);border-radius:6px;background:repeating-conic-gradient(#8883 0 25%,#0000 0 50%) 0 0/16px 16px}#seOv{display:block;image-rendering:pixelated;touch-action:none;cursor:cell}
+#sePanel details{border:1px solid var(--line);border-radius:6px;padding:6px 8px}#sePanel summary{font-weight:700;font-size:13px;cursor:pointer}
+#seMsg{min-height:1.2em;color:var(--acc);font-size:13px}
+#seSave.dirty{animation:sepulse 1.2s infinite}@keyframes sepulse{50%{opacity:.7}}
+@media (prefers-reduced-motion:reduce){#seSave.dirty{animation:none}}
+#seHandle{display:none}
+@media(max-width:900px){
+body.se #sePanel{position:fixed;left:0;right:0;bottom:0;height:var(--seH,60vh);z-index:16;border-top:2px solid var(--acc);box-shadow:0 -6px 24px #0006;border-radius:12px 12px 0 0;padding-top:0}
+body.se #seBar{display:none}
+#seHandle{display:block;position:sticky;top:0;height:22px;margin:0 -10px;cursor:row-resize;touch-action:none;background:var(--panel);z-index:3}
+#seHandle::after{content:'';position:absolute;left:50%;top:8px;width:56px;height:6px;margin-left:-28px;border-radius:3px;background:var(--line)}
+#sePanel .seHead{top:22px}
+#seWrap{max-height:40vh}
+}
+
 #joy{display:none}
 #miniBox{display:none!important}
 @media(max-width:900px){
@@ -125,7 +156,7 @@ body.testing #joy{display:block;position:absolute;left:50%;transform:translateX(
 <span id="stat">불러오는 중…</span><span id="who" class="hint"></span>
 <button id="btnFolder" hidden title="게임 폴더를 연결하면 타일 시트를 바로 읽고, 내보낼 때 게임 폴더에 바로 저장해요">게임 폴더 연결</button>
 <button id="btnCheck">검사</button><button id="btnIssues" title="검사 결과 보기">내용 보기</button>
-<button id="btnTest" title="T">걸어 보기</button>
+<button id="btnTest" title="T">걸어 보기</button><button id="btnSE" title="시트 그림 고치기">시트 편집</button>
 <button id="btnExport" class="main" title="Ctrl+E">현재 맵 다운로드</button>
 <button id="btnName" hidden>내 정보</button><button id="btnAdmin" title="관리자" hidden>admin ✓</button><button id="btnHelp" title="?">단축키</button>
 <span class="hbr"></span><button id="toolsBtn">☰ 맵</button><button id="sideBtn">패널 ☰</button>
@@ -160,13 +191,51 @@ body.testing #joy{display:block;position:absolute;left:50%;transform:translateX(
 <div class="row" style="margin-top:0;flex-wrap:nowrap"><select id="laySel" style="flex:1;min-width:0" aria-label="현재 레이어"></select><button id="layDel" hidden>삭제</button><button id="addSit" hidden></button></div>
 <div class="hint" style="margin-top:8px">보이기 (눌러서 켜고 끄기)</div><div id="layers" class="chips"></div></section>
 <section id="optBox"><h2 id="optTitle">타일</h2><div id="opts"></div></section>
-<section id="sheetSec"><div id="stBox" style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><canvas id="stPrev" width="64" height="64" style="width:64px;height:64px;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;background:repeating-conic-gradient(#8884 0 25%,#0000 0 50%) 0 0/8px 8px;flex:0 0 auto"></canvas><div style="flex:1;min-width:0"><div class="hint">지금 고른 타일 · <span id="stInfo"></span></div><div class="row" style="margin-top:4px;gap:4px"><button id="stH" title="좌우 반전 (F)">↔ 좌우</button><button id="stV" title="상하 반전 (Shift+F)">↕ 상하</button><button id="stR" title="90도 돌리기 (R)">⟳ 90°</button><button id="st0" title="원래대로">원래</button></div></div></div><h2>타일 시트<span class="grow"></span><button id="palZoom" style="min-height:28px;font-size:12px">맞춤</button><button id="addSheet" style="min-height:28px;font-size:12px">시트 추가</button></h2>
+<section id="sheetSec"><div id="stBox" style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><canvas id="stPrev" width="64" height="64" style="width:64px;height:64px;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;background:repeating-conic-gradient(#8884 0 25%,#0000 0 50%) 0 0/8px 8px;flex:0 0 auto"></canvas><div style="flex:1;min-width:0"><div class="hint">지금 고른 타일 · <span id="stInfo"></span></div><div class="row" style="margin-top:4px;gap:4px"><button id="stH" title="좌우 반전 (F)">↔ 좌우</button><button id="stV" title="상하 반전 (Shift+F)">↕ 상하</button><button id="stR" title="90도 돌리기 (R)">⟳ 90°</button><button id="st0" title="원래대로">원래</button><button id="stEdit" title="이 타일을 시트 편집기에서 열어요">✎ 시트에서 편집</button></div></div></div><h2>타일 시트<span class="grow"></span><button id="palZoom" style="min-height:28px;font-size:12px">맞춤</button><button id="addSheet" style="min-height:28px;font-size:12px">시트 추가</button></h2>
 <div id="shareSheets" class="row" hidden></div>
 <select id="sheetSel" style="width:100%"></select>
 <div class="hint" id="palInfo" style="margin:4px 0">끌어서 여러 칸을 한 번에 고를 수 있어요.</div>
 <div id="palWrap"><canvas id="pal"></canvas></div></section>
 
 </aside>
+<div id="seBar" role="separator" aria-label="맵과 시트 편집 나누는 바" aria-orientation="vertical"></div>
+<section id="sePanel" aria-label="시트 편집">
+<div id="seHandle" aria-label="끌어서 높이 조절"></div>
+<div class="seHead"><b>시트 편집</b><span id="seInfo" class="hint">아래 목록에서 고칠 그림을 고르세요.</span><button id="seSave" class="main" disabled>저장</button><button id="seClose">닫기</button></div>
+<div id="seMsg" role="status"></div>
+<div id="seWrap"><canvas id="seCv" width="1" height="1"></canvas></div>
+<div class="seTools">
+<button data-st="pen" class="on">연필</button><button data-st="erase">지우개</button><button data-st="pick">스포이트</button><button data-st="fill">채우기</button>
+<button data-st="sel">범위 선택</button><button data-st="cerase">색 지우기</button><button data-sa="copy">복사</button><button data-sa="cut">잘라내기</button>
+<button data-sa="paste">붙여넣기</button><button data-sa="flip">좌우반전</button><button data-sa="flipv">상하반전</button><button data-sa="done">확정</button>
+<button data-sa="del">선택 지우기</button><button id="seUndo">되돌리기</button><button id="seRedo">다시</button><button id="seReset">처음대로</button>
+<button id="seZo">− 작게</button><button id="seZi">＋ 크게</button><button id="seGrid" class="on">격자</button><button id="seImg">사진 넣기</button>
+</div>
+<input id="seImgIn" type="file" accept="image/*" hidden>
+<div class="row" style="font-size:13px;gap:4px;align-items:center">주변 칸 같이 보기 왼<select id="seEL"><option>0</option><option>1</option><option>2</option><option>3</option></select>오<select id="seER"><option>0</option><option>1</option><option>2</option><option>3</option></select>위<select id="seEU"><option>0</option><option>1</option><option>2</option><option>3</option></select>아래<select id="seED"><option>0</option><option>1</option><option>2</option><option>3</option></select></div>
+<label style="font-size:13px">색 지우기 허용 범위 <input id="seTol" type="range" min="0" max="80" value="0" style="vertical-align:middle;width:120px"> <span id="seTolV">0 (같은 색만)</span></label>
+<div class="row" style="align-items:center"><input type="color" id="seCol" value="#d9d2c0" aria-label="색"><span class="hint">이 그림에 쓰인 색</span></div>
+<div id="sePal"></div>
+<div style="font-size:13px">실제 크기 미리보기 · 이어 붙이기 가로<select id="sePC"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>× 세로<select id="sePR"><option selected>1</option><option>2</option><option>3</option><option>4</option></select></div>
+<div id="sePrev"><canvas id="seP1"></canvas><canvas id="seP3"></canvas></div>
+<details open><summary>고칠 그림 고르기</summary>
+<div class="row" style="flex-wrap:nowrap;margin-top:6px"><select id="seSheet" aria-label="시트"></select><input type="text" id="seQ" placeholder="이름 일부로 찾기 (예: 소파, 책장)" style="flex:1"></div>
+<div id="seCnt" class="hint"></div><div id="seList"></div>
+<div class="hint" style="margin-top:6px">목록에 없으면 아래 시트에서 끌어서 칸을 고르세요.</div>
+<div id="seOvW"><canvas id="seOv" width="1" height="1"></canvas></div>
+</details>
+<details><summary>새 타일 만들기</summary>
+<div class="row" style="margin-top:6px"><input type="text" id="seNName" placeholder="이름은 대충 (예: 서랍)" style="flex:1 1 140px"><select id="seNKind" aria-label="넣을 시트"></select>
+<label>가로<select id="seNW"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label><label>세로<select id="seNH"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label><button id="seNMake">만들기</button></div>
+<div class="hint">시트의 빈자리에, 없으면 시트 맨 아래에 새 칸을 만들어요. 원래 있던 칸은 절대 움직이지 않아요. 사람 키가 2칸이에요.</div>
+</details>
+<details id="seBakBox"><summary>이전 버전 (저장할 때마다 자동 보관)</summary><div id="seBak" style="display:flex;flex-direction:column;gap:4px;margin-top:6px"></div></details>
+<details open><summary>게임에 넣을 목록</summary>
+<div class="hint" style="margin:4px 0">저장한 것이 여기 쌓여요. 게임에 넣을 때는 Claude에게 "시트 적용해 줘"라고 말해 주세요. 넣기 전에 전후 비교 그림을 먼저 보여 드려요.</div>
+<div id="seChk" style="display:flex;flex-direction:column;gap:4px"></div><button id="seChkDel" disabled style="width:100%;margin-top:6px">체크한 것 목록에서 지우기</button>
+</details>
+</section>
+
 </div>
 <input id="fileIn" type="file" accept=".json,.tscn,.png" multiple hidden>
 <input id="sheetIn" type="file" accept="image/png" multiple hidden>
@@ -1558,7 +1627,188 @@ const SNAP={
 };
 setInterval(()=>SNAP.tick(),60000);
 $('#mapSnap').onclick=()=>SNAP.dialog();
-window.MBE={fGroups,fSprites,get AL(){return AL},set AL(v){AL=v},setVis,renderLayers,layList,SYNC,SNAP,get M(){return M},get MAPS(){return MAPS},bgTscn,starterTscn,filesFor,checks,get TEST(){return TEST},get z(){return z},get ox(){return ox},get oy(){return oy},pairDoors,setMap,newMapObj,importFiles,undo,selAction,setTool,get SEL(){return SEL},set SEL(v){SEL=v},get FL(){return FL},get VIS(){return VIS},drawOrder,exportJSON:(...a)=>exportJSON(...a),compose:(...a)=>compose(...a)};
+/* ---------- sheet editor ---------- */
+const SE={open:false,key:null,it:null,R:null,img:null,orig:null,hist:[],redo:[],tool:'pen',S:8,grid:true,sel:null,flt:null,clip:null,drag:null,dirty:false,draft:null,base:null,cur:[217,210,192,255],locks:{},names:{},cnames:{},edits:{},newIt:null,wasPrev:false};
+let NAMES={};fetch('names.json').then(r=>r.ok?r.json():{}).then(j=>{NAMES=j||{};if(SE.open)seList()}).catch(()=>{});
+const seEl=id=>document.getElementById(id);
+function seMsg(t){seEl('seMsg').textContent=t||''}
+function seItems(key){const a=(NAMES[key]||[]).map(([n,x,y,w,h])=>({s:key,n,x,y,w,h}));const c=SE.cnames[key]||{};for(const id in c){const v=c[id];if(v&&!a.some(p=>p.n===v.n))a.push({s:key,n:v.n,x:v.x,y:v.y,w:v.w,h:v.h})}return a}
+function seSheetImg(key){return SE.key===key&&SE.draft?SE.draft:SH[key]&&SH[key].img}
+function seLockOf(key){const l=SE.locks[key];return l&&l.u!==SYNC.me&&Date.now()-(l.at||0)<5*60e3?l:null}
+function seOpen(v){if(v===SE.open)return;
+ if(v){if(TEST)stopTest();if(FL)commitFL();SE.wasPrev=!!PREV;if(!PREV)setPreview(true);toast('시트 편집 중에는 맵이 미리보기로 바뀌어요. 고치는 대로 맵에도 바로 보여요.',3500);SE.open=true;document.body.classList.add('se');$('#btnSE').classList.add('on');$('#scrim').hidden=true;seFillSheets();seList();seOv();seChk();setTimeout(()=>{resize();seFit();seDraw()},30);if(!SE.key){const k=SHORDER.find(k=>k==='gemini_furniture'&&SH[k])||SHORDER.find(k=>SH[k]);if(k)seEl('seSheet').value=k;seList();seOv()}}
+ else{const close=()=>{seDiscard();seUnlock();SE.open=false;SE.key=null;SE.it=null;SE.img=null;document.body.classList.remove('se');$('#btnSE').classList.remove('on');if(!SE.wasPrev)setPreview(false);setTimeout(resize,30)};
+  if(SE.dirty)return seAsk(()=>close());close()}}
+function seDiscard(){if(SE.key&&SE.base&&SH[SE.key]){SH[SE.key].img=SE.base;SH[SE.key].rows=Math.floor(SE.base.height/CELL);seRetile()}SE.draft=null;SE.base=null;SE.newIt=null;SE.dirty=false;seDirtyUI()}
+function seAsk(next){dialog(`<h3>아직 저장하지 않았어요</h3><p>고친 내용을 저장하지 않고 넘어가면 사라져요.</p><div class="row"><button class="main" id="sw1">저장하고 넘어가기</button><button id="sw2">저장 안 하고 넘어가기</button><button data-close>취소</button></div>`,b=>{b.querySelector('#sw1').onclick=async()=>{closeDlg();if(await seSave())next()};b.querySelector('#sw2').onclick=()=>{closeDlg();seDiscard();next()}})}
+function seFillSheets(){const ks=SHORDER.filter(k=>SH[k]);const o=ks.map(k=>`<option value="${esc(k)}">${esc(SH[k].name)}${seLockOf(k)?' · '+esc(seLockOf(k).n)+' 편집 중':''}</option>`).join('');const s=seEl('seSheet'),v=s.value;s.innerHTML='<option value="">전체 시트</option>'+o;if(v!==undefined)s.value=v;const n=seEl('seNKind'),nv=n.value;n.innerHTML=o;if(nv)n.value=nv}
+function seThumb(p){const c=mk(p.w*CELL,p.h*CELL),im=seSheetImg(p.s);if(im)c.getContext('2d').drawImage(im,p.x*CELL,p.y*CELL,p.w*CELL,p.h*CELL,0,0,p.w*CELL,p.h*CELL);return c}
+let seLim=120;
+function seList(){const L=seEl('seList');if(!L)return;const sk=seEl('seSheet').value,q=seEl('seQ').value.trim().normalize('NFC').toLowerCase();let all=[];for(const k of (sk?[sk]:SHORDER.filter(k=>SH[k])))all=all.concat(seItems(k));
+ const hit=all.filter(p=>!q||p.n.normalize('NFC').toLowerCase().includes(q));L.innerHTML='';for(const p of hit.slice(0,seLim)){const b=document.createElement('button');const c=seThumb(p);b.append(c,document.createTextNode(p.n));if(SE.it&&SE.it.s===p.s&&SE.it.n===p.n)b.classList.add('on');b.onclick=()=>sePick(p);L.append(b)}
+ if(hit.length>seLim){const b=document.createElement('button');b.textContent=`더 보기 (${hit.length-seLim}개 더)`;b.onclick=()=>{seLim+=120;seList()};L.append(b)}
+ seEl('seCnt').textContent=hit.length+'개'+(sk?'':' · 위에서 시트를 고르면 그 시트 전체를 볼 수 있어요')}
+function seOv(){const c=seEl('seOv'),k=seEl('seSheet').value||SE.key;const im=k&&seSheetImg(k);if(!im){c.width=1;c.height=1;return}const sc=Math.max(1,Math.min(2,Math.floor((seEl('seOvW').clientWidth-4)/im.width)||1));c.width=im.width*sc;c.height=im.height*sc;c.dataset.k=k;c.dataset.sc=sc;const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(im,0,0,c.width,c.height);
+ g.strokeStyle='rgba(255,255,255,.18)';g.beginPath();for(let x=0;x<=im.width;x+=CELL){g.moveTo(x*sc+.5,0);g.lineTo(x*sc+.5,c.height)}for(let y=0;y<=im.height;y+=CELL){g.moveTo(0,y*sc+.5);g.lineTo(c.width,y*sc+.5)}g.stroke();
+ const r=SE.ovSel||(SE.key===k&&SE.it);if(r){g.strokeStyle='#ff4f00';g.lineWidth=2;g.strokeRect(r.x*CELL*sc+1,r.y*CELL*sc+1,r.w*CELL*sc-2,r.h*CELL*sc-2)}}
+{const c=seEl('seOv');let a=null;const at=e=>{const r=c.getBoundingClientRect(),sc=+c.dataset.sc||1;return[Math.floor((e.clientX-r.left)/sc/CELL),Math.floor((e.clientY-r.top)/sc/CELL)]};
+ c.addEventListener('pointerdown',e=>{if(!c.dataset.k)return;c.setPointerCapture(e.pointerId);a=at(e);SE.ovSel={x:a[0],y:a[1],w:1,h:1};seOv()});
+ c.addEventListener('pointermove',e=>{if(!a)return;const b=at(e),im=seSheetImg(c.dataset.k),W=im.width/CELL,H=im.height/CELL;const x0=Math.max(0,Math.min(a[0],b[0])),y0=Math.max(0,Math.min(a[1],b[1])),x1=Math.min(W-1,Math.max(a[0],b[0])),y1=Math.min(H-1,Math.max(a[1],b[1]));SE.ovSel={x:x0,y:y0,w:Math.min(8,x1-x0+1),h:Math.min(8,y1-y0+1)};seOv()});
+ c.addEventListener('pointerup',()=>{if(!a)return;a=null;const r=SE.ovSel;SE.ovSel=null;const k=c.dataset.k;const named=seItems(k).find(p=>p.x===r.x&&p.y===r.y&&p.w===r.w&&p.h===r.h);sePick(named||{s:k,n:`칸 ${r.x},${r.y}`+(r.w>1||r.h>1?` (${r.w}×${r.h})`:''),...r})});}
+function sePick(p){if(SE.dirty&&!(SE.key===p.s&&SE.it&&SE.it.n===p.n))return seAsk(()=>sePick(p));seLoad(p)}
+function seRegion(p){const v=id=>+seEl(id).value;const im=seSheetImg(p.s);const SW=im.width/CELL,SHh=im.height/CELL;const x0=Math.max(0,p.x-v('seEL')),y0=Math.max(0,p.y-v('seEU')),x1=Math.min(SW,p.x+p.w+v('seER')),y1=Math.min(SHh,p.y+p.h+v('seED'));return{x:x0,y:y0,w:x1-x0,h:y1-y0}}
+function seLoad(p){if(!SH[p.s])return seMsg('이 시트 그림이 아직 없어요. 시트 추가로 먼저 넣어 주세요.');
+ if(SE.key&&SE.key!==p.s){seDiscard();seUnlock()}
+ SE.key=p.s;SE.it=p;SE.flt=null;SE.sel=null;SE.R=seRegion(p);const R=SE.R,W=R.w*CELL,H=R.h*CELL;const c=mk(W,H),g=c.getContext('2d');g.drawImage(seSheetImg(p.s),R.x*CELL,R.y*CELL,W,H,0,0,W,H);
+ SE.img=g.getImageData(0,0,W,H);SE.orig=new Uint8ClampedArray(SE.img.data);SE.hist=[];SE.redo=[];if(!SE.draft){SE.dirty=false}seDirtyUI();seMsg('');
+ const lk=seLockOf(p.s);seEl('seInfo').textContent=`${SH[p.s].name} · ${p.n} · (${p.x}, ${p.y}) ${p.w}×${p.h}칸${R.w!==p.w||R.h!==p.h?` · 주변 포함 ${R.w}×${R.h}칸`:''}${lk?` · 🔒 ${lk.n}님이 편집 중`:''}`;
+ if(lk)seMsg(`${lk.n}님이 이 시트를 편집 중이라 지금은 볼 수만 있어요.`);
+ seFit();sePal();seDraw();seList();seOv()}
+function seFit(){if(!SE.img)return;const ww=seEl('seWrap').clientWidth-16,W=SE.img.width;SE.S=Math.max(2,Math.min(16,Math.floor(ww/W)||2));seSize()}
+function seSize(){const c=seEl('seCv');c.width=SE.img.width*SE.S;c.height=SE.img.height*SE.S}
+const seChecker=(()=>{const c=mk(2,2),g=c.getContext('2d');g.fillStyle='#ddd';g.fillRect(0,0,2,2);g.fillStyle='#bbb';g.fillRect(1,0,1,1);g.fillRect(0,1,1,1);return c})();
+function seDraw(){const c=seEl('seCv'),g=c.getContext('2d');if(!SE.img){g.clearRect(0,0,c.width,c.height);return}const S=SE.S,W=SE.img.width,H=SE.img.height;g.imageSmoothingEnabled=false;
+ g.drawImage(seChecker,0,0,2,2,0,0,0,0);g.save();g.scale(S,S);g.fillStyle=g.createPattern(seChecker,'repeat');g.fillRect(0,0,W,H);g.restore();
+ const t=mk(W,H),tg=t.getContext('2d');tg.putImageData(SE.img,0,0);if(SE.flt){const f=mk(SE.flt.w,SE.flt.h);f.getContext('2d').putImageData(new ImageData(SE.flt.d,SE.flt.w,SE.flt.h),0,0);tg.drawImage(f,SE.flt.x,SE.flt.y)}g.drawImage(t,0,0,W*S,H*S);
+ if(SE.grid){g.lineWidth=1;if(S>=6){g.strokeStyle='rgba(0,0,0,.15)';g.beginPath();for(let x=0;x<=W;x++){g.moveTo(x*S+.5,0);g.lineTo(x*S+.5,H*S)}for(let y=0;y<=H;y++){g.moveTo(0,y*S+.5);g.lineTo(W*S,y*S+.5)}g.stroke()}
+  g.strokeStyle='rgba(255,79,0,.8)';g.beginPath();for(let x=0;x<=W;x+=CELL){g.moveTo(x*S+.5,0);g.lineTo(x*S+.5,H*S)}for(let y=0;y<=H;y+=CELL){g.moveTo(0,y*S+.5);g.lineTo(W*S,y*S+.5)}g.stroke()}
+ const p=SE.it,R=SE.R;if(p&&(R.w!==p.w||R.h!==p.h)){g.lineWidth=3;g.strokeStyle='#ff4f00';g.strokeRect((p.x-R.x)*CELL*S+1.5,(p.y-R.y)*CELL*S+1.5,p.w*CELL*S-3,p.h*CELL*S-3)}
+ const r=SE.flt||SE.sel;if(r){g.lineWidth=2;g.setLineDash([6,4]);g.strokeStyle='#000';g.strokeRect(r.x*S+1,r.y*S+1,r.w*S-2,r.h*S-2);g.lineDashOffset=5;g.strokeStyle='#fff';g.strokeRect(r.x*S+1,r.y*S+1,r.w*S-2,r.h*S-2);g.setLineDash([]);g.lineDashOffset=0}
+ sePrev()}
+function sePrev(){if(!SE.img)return;const W=SE.img.width,H=SE.img.height,c=mk(W,H);c.getContext('2d').putImageData(SE.img,0,0);const nc=+seEl('sePC').value,nr=+seEl('sePR').value;
+ for(const [id,z2] of [['seP1',1],['seP3',3]]){const p=seEl(id);p.width=W*nc*z2;p.height=H*nr*z2;const g=p.getContext('2d');g.imageSmoothingEnabled=false;for(let j=0;j<nr;j++)for(let i=0;i<nc;i++)g.drawImage(c,W*z2*i,H*z2*j,W*z2,H*z2)}}
+function sePal(){if(!SE.img)return;const d=SE.img.data,m=new Map();for(let i=0;i<d.length;i+=4){if(d[i+3]<255)continue;const k=d[i]+','+d[i+1]+','+d[i+2];m.set(k,(m.get(k)||0)+1)}
+ seEl('sePal').innerHTML=[...m.entries()].sort((a,b)=>b[1]-a[1]).slice(0,32).map(([k])=>`<i data-c="${k}" style="background:rgb(${k})" title="rgb(${k})"></i>`).join('')}
+seEl('sePal').addEventListener('click',e=>{const k=e.target.dataset.c;if(!k)return;SE.cur=k.split(',').map(Number).concat(255);seEl('seCol').value=seHex(SE.cur);for(const i of seEl('sePal').querySelectorAll('i'))i.classList.toggle('on',i===e.target)});
+const seHex=c=>'#'+c.slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('');
+seEl('seCol').addEventListener('input',e=>{const v=e.target.value;SE.cur=[1,3,5].map(i=>parseInt(v.substr(i,2),16)).concat(255)});
+function seDirtyUI(){seEl('seSave').disabled=!SE.dirty;seEl('seSave').classList.toggle('dirty',SE.dirty)}
+let seLiveT=null;
+function seLive(){if(!SE.img||!SE.key)return;if(!SE.draft){const b=SH[SE.key].img;SE.base=b;const d=mk(b.width,b.height);d.getContext('2d').drawImage(b,0,0);SE.draft=d}
+ const R=SE.R;SE.draft.getContext('2d').putImageData(SE.img,R.x*CELL,R.y*CELL);SH[SE.key].img=SE.draft;SH[SE.key].rows=Math.floor(SE.draft.height/CELL);clearTimeout(seLiveT);seLiveT=setTimeout(seRetile,120)}
+function seRetile(){for(const m of MAPS)m.tdirty=true;if(M)redrawTiles(M);draw();if(typeof drawPal==='function')drawPal()}
+function seCanEdit(){if(!SE.img)return false;const lk=seLockOf(SE.key);if(lk){seMsg(`${lk.n}님이 이 시트를 편집 중이라 지금은 고칠 수 없어요.`);return false}seLock();return true}
+function seLock(){if(!SYNC.on||!SE.key)return;const l=SE.locks[SE.key];if(l&&l.u===SYNC.me&&Date.now()-(l.at||0)<60e3)return;const v={u:SYNC.me,n:SYNC.name||'',at:Date.now()};SE.locks[SE.key]=v;const r=SYNC.r('sheetLock/'+SE.key);FB.set(r,v).catch(()=>{});try{FB.onDisconnect(r).remove()}catch(e){}SE.lockKey=SE.key}
+function seUnlock(){if(!SYNC.on||!SE.lockKey)return;const k=SE.lockKey;SE.lockKey=null;const l=SE.locks[k];if(l&&l.u===SYNC.me){delete SE.locks[k];FB.remove(SYNC.r('sheetLock/'+k)).catch(()=>{})}}
+function seSnap(){SE.dirty=true;seDirtyUI();SE.hist.push(new Uint8ClampedArray(SE.img.data));if(SE.hist.length>100)SE.hist.shift();SE.redo=[]}
+const sePx=(x,y)=>{const i=(y*SE.img.width+x)*4;return SE.img.data.slice(i,i+4)};
+const seSet=(x,y,c)=>{const i=(y*SE.img.width+x)*4;for(let k=0;k<4;k++)SE.img.data[i+k]=c[k]};
+function seAct(x,y){const W=SE.img.width,H=SE.img.height;if(x<0||y<0||x>=W||y>=H)return;const t=SE.tool;
+ if(t==='pen')seSet(x,y,SE.cur);else if(t==='erase')seSet(x,y,[0,0,0,0]);
+ else if(t==='pick'){const p=sePx(x,y);if(p[3]){SE.cur=[p[0],p[1],p[2],255];seEl('seCol').value=seHex(SE.cur)}return}
+ else if(t==='fill'){const tg=sePx(x,y).join();if(tg===SE.cur.join())return;const st=[[x,y]];while(st.length){const [a,b]=st.pop();if(a<0||b<0||a>=W||b>=H||sePx(a,b).join()!==tg)continue;seSet(a,b,SE.cur);st.push([a+1,b],[a-1,b],[a,b+1],[a,b-1])}}
+ seDraw();seLive()}
+function seLine(a,b){let [x0,y0]=a;const [x1,y1]=b;const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let er=dx+dy;const W=SE.img.width,H=SE.img.height;for(;;){if(x0>=0&&y0>=0&&x0<W&&y0<H)seSet(x0,y0,SE.tool==='pen'?SE.cur:[0,0,0,0]);if(x0===x1&&y0===y1)break;const e2=2*er;if(e2>=dy){er+=dy;x0+=sx}if(e2<=dx){er+=dx;y0+=sy}}seDraw();seLive()}
+const seNorm=(a,b)=>({x:Math.min(a[0],b[0]),y:Math.min(a[1],b[1]),w:Math.abs(a[0]-b[0])+1,h:Math.abs(a[1]-b[1])+1});
+const seIn=(r,x,y)=>r&&x>=r.x&&y>=r.y&&x<r.x+r.w&&y<r.y+r.h;
+function seGrab(r){const W=SE.img.width,H=SE.img.height,d=new Uint8ClampedArray(r.w*r.h*4);for(let y=0;y<r.h;y++)for(let x=0;x<r.w;x++){const X=r.x+x,Y=r.y+y;if(X<0||Y<0||X>=W||Y>=H)continue;const i=(Y*W+X)*4,j=(y*r.w+x)*4;for(let k=0;k<4;k++)d[j+k]=SE.img.data[i+k]}return d}
+function seClearR(r){const W=SE.img.width,H=SE.img.height;for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)if(x>=0&&y>=0&&x<W&&y<H)seSet(x,y,[0,0,0,0])}
+function seCommit(){const f=SE.flt;if(!f)return;const W=SE.img.width,H=SE.img.height;for(let y=0;y<f.h;y++)for(let x=0;x<f.w;x++){const X=f.x+x,Y=f.y+y;if(X<0||Y<0||X>=W||Y>=H)continue;const j=(y*f.w+x)*4;if(f.d[j+3])seSet(X,Y,[f.d[j],f.d[j+1],f.d[j+2],f.d[j+3]])}SE.sel={x:f.x,y:f.y,w:f.w,h:f.h};SE.flt=null;seLive()}
+function seLift(cut){if(SE.flt||!SE.sel)return;seSnap();SE.flt={...SE.sel,d:seGrab(SE.sel)};if(cut)seClearR(SE.sel)}
+function seSA(a){if(!SE.img)return;if(a!=='copy'&&!seCanEdit())return;
+ if(a==='copy'){const r=SE.flt||SE.sel;if(!r)return seMsg('먼저 범위를 고르세요.');SE.clip={w:r.w,h:r.h,d:SE.flt?new Uint8ClampedArray(SE.flt.d):seGrab(SE.sel)};seMsg(`복사했어요 (${r.w}×${r.h}).`)}
+ else if(a==='cut'){if(!SE.sel&&!SE.flt)return seMsg('먼저 범위를 고르세요.');seSA('copy');if(SE.flt){SE.flt=null;SE.sel=null}else{seSnap();seClearR(SE.sel);SE.sel=null}seLive()}
+ else if(a==='paste'){if(!SE.clip)return seMsg('복사한 게 없어요. 사진은 Ctrl+V나 사진 넣기로 붙여요.');seCommit();seSnap();const x=SE.sel?SE.sel.x:0,y=SE.sel?SE.sel.y:0;SE.flt={x,y,w:SE.clip.w,h:SE.clip.h,d:new Uint8ClampedArray(SE.clip.d)};SE.sel=null;seTool('sel')}
+ else if(a==='flip'||a==='flipv'){if(!SE.flt)seLift(true);if(!SE.flt)return seMsg('먼저 범위를 고르세요.');const v=a==='flipv',{w,h,d}=SE.flt,n=new Uint8ClampedArray(d.length);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=((v?h-1-y:y)*w+(v?x:w-1-x))*4,j=(y*w+x)*4;for(let k=0;k<4;k++)n[j+k]=d[i+k]}SE.flt.d=n;SE.dirty=true;seDirtyUI()}
+ else if(a==='done'){seCommit();SE.sel=null}
+ else if(a==='del'){if(SE.flt){SE.flt=null;SE.sel=null;seLive()}else if(SE.sel){seSnap();seClearR(SE.sel);SE.sel=null;seLive()}}
+ seDraw()}
+function seTool(t){if(t!=='sel'&&t!=='cerase'){seCommit();SE.sel=null}SE.tool=t;for(const o of document.querySelectorAll('[data-st]'))o.classList.toggle('on',o.dataset.st===t);seEl('seCv').style.cursor=t==='sel'?'cell':'crosshair';seDraw()}
+function seCErase(x,y){if(!seCanEdit())return;const tol=+seEl('seTol').value,W=SE.img.width,H=SE.img.height;const near=(d,j,c)=>d[j+3]&&Math.abs(d[j]-c[0])<=tol&&Math.abs(d[j+1]-c[1])<=tol&&Math.abs(d[j+2]-c[2])<=tol;let n=0;const f=SE.flt;
+ if(seIn(f,x,y)){const j0=((y-f.y)*f.w+(x-f.x))*4,c=[f.d[j0],f.d[j0+1],f.d[j0+2]];if(!f.d[j0+3])return;for(let j=0;j<f.d.length;j+=4)if(near(f.d,j,c)){f.d[j+3]=0;n++}}
+ else{const p=sePx(x,y);if(!p[3])return;seSnap();const r=SE.sel&&seIn(SE.sel,x,y)?SE.sel:{x:0,y:0,w:W,h:H};for(let Y=r.y;Y<r.y+r.h;Y++)for(let X=r.x;X<r.x+r.w;X++){const j=(Y*W+X)*4;if(near(SE.img.data,j,p)){SE.img.data[j+3]=0;n++}}}
+ SE.dirty=true;seDirtyUI();seMsg(n+'점을 지웠어요.');seDraw();seLive()}
+function sePaste(blob){if(!SE.img)return seMsg('먼저 고칠 그림을 고르세요.');if(!seCanEdit())return;const u=URL.createObjectURL(blob);const im=new Image();im.onload=()=>{URL.revokeObjectURL(u);const W=SE.img.width,H=SE.img.height;let w=im.width,h=im.height;const f=Math.min(1,W/w,H/h);w=Math.max(1,Math.round(w*f));h=Math.max(1,Math.round(h*f));
+ const c=mk(w,h),g=c.getContext('2d');g.imageSmoothingEnabled=f<1;g.drawImage(im,0,0,w,h);seCommit();seSnap();SE.flt={x:0,y:0,w,h,d:new Uint8ClampedArray(g.getImageData(0,0,w,h).data)};SE.sel=null;seTool('sel');
+ seMsg(f<1?'사진을 칸 크기에 맞게 줄여서 붙였어요. 끌어서 옮기고 확정을 누르세요.':'사진을 붙였어요. 끌어서 옮기고 확정을 누르세요.')};im.src=u}
+{const c=seEl('seCv');let down=false,last=null;const at=e=>{const r=c.getBoundingClientRect();return[Math.floor((e.clientX-r.left)/SE.S),Math.floor((e.clientY-r.top)/SE.S)]};
+ c.addEventListener('pointerdown',e=>{if(!SE.img)return;const [x,y]=at(e);if(SE.tool==='pick'){seAct(x,y);return}if(SE.tool==='cerase'){seCErase(x,y);return}
+  if(SE.tool==='sel'){if(seIn(SE.flt,x,y)){if(!seCanEdit())return;SE.drag={ox:x-SE.flt.x,oy:y-SE.flt.y}}else if(seIn(SE.sel,x,y)){if(!seCanEdit())return;seLift(true);SE.drag={ox:x-SE.flt.x,oy:y-SE.flt.y}}else{seCommit();SE.drag=null;SE.sel=seNorm([x,y],[x,y]);SE.sel.a=[x,y]}down=true;c.setPointerCapture(e.pointerId);seDraw();return}
+  if(!seCanEdit())return;down=true;c.setPointerCapture(e.pointerId);seCommit();SE.sel=null;seSnap();last=[x,y];seAct(x,y)});
+ c.addEventListener('pointermove',e=>{if(!down)return;const [x,y]=at(e);
+  if(SE.tool==='sel'){if(SE.drag&&SE.flt){SE.flt.x=x-SE.drag.ox;SE.flt.y=y-SE.drag.oy}else if(SE.sel&&SE.sel.a){const a=SE.sel.a,W=SE.img.width,H=SE.img.height;SE.sel=seNorm(a,[Math.max(0,Math.min(W-1,x)),Math.max(0,Math.min(H-1,y))]);SE.sel.a=a}seDraw();return}
+  if(SE.tool==='pen'||SE.tool==='erase'){seLine(last,[x,y]);last=[x,y]}});
+ const up=()=>{down=false;last=null;SE.drag=null};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+ const w=seEl('seWrap');w.addEventListener('dragover',e=>e.preventDefault());w.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(f)sePaste(f)})}
+document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>seTool(b.dataset.st));
+document.querySelectorAll('[data-sa]').forEach(b=>b.onclick=()=>seSA(b.dataset.sa));
+seEl('seUndo').onclick=()=>{if(!SE.img)return;SE.flt=null;SE.sel=null;if(!SE.hist.length)return seDraw();SE.redo.push(new Uint8ClampedArray(SE.img.data));SE.img.data.set(SE.hist.pop());seDraw();seLive()};
+seEl('seRedo').onclick=()=>{if(!SE.img||!SE.redo.length)return;SE.hist.push(new Uint8ClampedArray(SE.img.data));SE.img.data.set(SE.redo.pop());seDraw();seLive()};
+seEl('seReset').onclick=()=>{if(!SE.img||!seCanEdit())return;seSnap();SE.img.data.set(SE.orig);seDraw();seLive()};
+seEl('seZi').onclick=()=>{SE.S=Math.min(32,SE.S+2);if(SE.img){seSize();seDraw()}};seEl('seZo').onclick=()=>{SE.S=Math.max(1,SE.S-2);if(SE.img){seSize();seDraw()}};
+seEl('seGrid').onclick=e=>{SE.grid=!SE.grid;e.target.classList.toggle('on',SE.grid);seDraw()};
+seEl('seImg').onclick=()=>seEl('seImgIn').click();seEl('seImgIn').onchange=e=>{const f=e.target.files[0];if(f)sePaste(f);e.target.value=''};
+seEl('seTol').oninput=e=>{const v=+e.target.value;seEl('seTolV').textContent=v?v+' (비슷한 색까지)':'0 (같은 색만)'};
+for(const id of ['sePC','sePR'])seEl(id).onchange=sePrev;
+for(const id of ['seEL','seER','seEU','seED'])seEl(id).onchange=()=>{if(!SE.it)return;if(SE.dirty&&SE.hist.length){seMsg('먼저 저장하거나 되돌린 뒤 바꿔 주세요.');return}seLoad(SE.it)};
+seEl('seSheet').onchange=()=>{seLim=120;seList();seOv()};seEl('seQ').addEventListener('input',()=>{seLim=120;seList()});
+seEl('seClose').onclick=()=>seOpen(false);
+seEl('seSave').onclick=()=>seSave();
+async function seSave(){if(!SE.img||!SE.key)return false;seCommit();SE.sel=null;seDraw();if(seLockOf(SE.key)){seMsg('다른 사람이 편집 중이라 저장할 수 없어요.');return false}
+ const b=seEl('seSave');b.disabled=true;seMsg('저장 중이에요…');
+ try{seLive();clearTimeout(seLiveT);const key=SE.key,R=SE.R,it=SE.it,at=Date.now();const old=SE.base||SH[key].img;
+  const blob=await cvToBlob(SE.draft);
+  if(SYNC.on){const ts=String(at);try{const ou=await blobToDataURL(await cvToBlob(old.width?(()=>{const c=mk(old.width,old.height);c.getContext('2d').drawImage(old,0,0);return c})():old));await FB.set(SYNC.r('sheetBak/'+key+'/'+ts),{data:ou,by:SYNC.name||'',at});await FB.set(SYNC.r('sheetBakIdx/'+key+'/'+ts),{by:SYNC.name||'',at});
+    const idx=(await FB.get(SYNC.r('sheetBakIdx/'+key))).val()||{};const ks=Object.keys(idx).sort();for(const k of ks.slice(0,Math.max(0,ks.length-10))){FB.remove(SYNC.r('sheetBak/'+key+'/'+k));FB.remove(SYNC.r('sheetBakIdx/'+key+'/'+k))}}catch(e){}}
+  const img=await blobToImg(blob);const bi=BUILTIN.find(x=>x[0]===key);await addSheetImg(key,SH[key].name,img,{custom:SH[key].custom});
+  try{await dbPut('sheets',{key,name:SH[key].name,blob,layer:SH[key].layer})}catch(e){}
+  if(SYNC.on){SYNC.folder[key]=null;await SYNC.pushSheet(key,blob);
+   if(SE.newIt&&SE.newIt.s===key)await FB.set(SYNC.r('sheetNames/'+key+'/'+SE.newIt.id),{n:SE.newIt.n,x:SE.newIt.x,y:SE.newIt.y,w:SE.newIt.w,h:SE.newIt.h,by:SYNC.name||'',at});
+   const ek=[key,R.x,R.y,R.w,R.h].join('_');await FB.set(SYNC.r('sheetEdits/'+ek),{name:it.n+(R.w!==it.w||R.h!==it.h?' 주변':''),s:key,x:R.x,y:R.y,w:R.w,h:R.h,isNew:!!(SE.newIt&&SE.newIt.s===key),by:SYNC.name||'',at,done:false})}
+  else{SE.edits[[key,R.x,R.y,R.w,R.h].join('_')]={name:it.n,s:key,x:R.x,y:R.y,w:R.w,h:R.h,at,by:''};seChk()}
+  SE.base=null;SE.draft=null;SE.newIt=null;SE.dirty=false;SE.orig=new Uint8ClampedArray(SE.img.data);SE.hist=[];SE.redo=[];seDirtyUI();seRetile();seUnlock();seList();seOv();
+  seMsg('저장했어요. 모두에게 바로 적용됐고, 게임에 넣을 목록에도 올렸어요.');return true}
+ catch(e){seMsg('저장이 안 됐어요. 잠시 뒤 다시 눌러 주세요. ('+(e.message||e)+')');SE.dirty=true;seDirtyUI();return false}}
+seEl('seNMake').onclick=()=>{let n=seEl('seNName').value.trim();if(!n)return seMsg('이름을 적어 주세요.');const key=seEl('seNKind').value;if(!SH[key])return seMsg('그 시트 그림이 없어요.');
+ const go=()=>{if(seLockOf(key))return seMsg(`${seLockOf(key).n}님이 그 시트를 편집 중이에요.`);const w=+seEl('seNW').value,h=+seEl('seNH').value;const base='새 '+SH[key].name+' '+n;n=base;let k=2;const items=seItems(key);while(items.some(p=>p.n===n))n=base+' '+(k++);
+  if(SE.key!==key){seDiscard();seUnlock();SE.key=key}if(!SE.draft){const b=SH[key].img;SE.base=b;const d=mk(b.width,b.height);d.getContext('2d').drawImage(b,0,0);SE.draft=d}
+  const D=SE.draft,cols=Math.floor(D.width/CELL),rows=Math.floor(D.height/CELL),A=D.getContext('2d').getImageData(0,0,D.width,D.height).data;
+  const used=(x,y)=>items.some(p=>x<p.x+p.w&&p.x<x+w&&y<p.y+p.h&&p.y<y+h);const empty=(x,y)=>{for(let yy=y*CELL;yy<(y+h)*CELL;yy++)for(let xx=x*CELL;xx<(x+w)*CELL;xx++)if(A[(yy*D.width+xx)*4+3])return false;return true};
+  let pos=null;for(let y=0;y+h<=rows&&!pos;y++)for(let x=0;x+w<=cols;x++)if(!used(x,y)&&empty(x,y)){pos={x,y};break}
+  if(!pos){const nd=mk(D.width,(rows+h)*CELL);nd.getContext('2d').drawImage(D,0,0);SE.draft=nd;pos={x:0,y:rows}}
+  SE.newIt={id:'n'+Date.now(),s:key,n,x:pos.x,y:pos.y,w,h};SE.cnames[key]=SE.cnames[key]||{};SE.cnames[key][SE.newIt.id]={n,x:pos.x,y:pos.y,w,h};SE.dirty=true;
+  SH[key].img=SE.draft;SH[key].rows=Math.floor(SE.draft.height/CELL);for(const id of ['seEL','seER','seEU','seED'])seEl(id).value='0';
+  seEl('seSheet').value=key;seLoad({s:key,n,x:pos.x,y:pos.y,w,h});SE.dirty=true;seDirtyUI();seLock();seMsg(`새 칸을 (${pos.x}, ${pos.y})에 열었어요. 다 그리면 저장하세요.`)};
+ if(SE.dirty)return seAsk(go);go()};
+async function seBakList(){const el=seEl('seBak'),key=SE.key||seEl('seSheet').value;if(!key){el.innerHTML='<span class="hint">시트를 먼저 고르세요.</span>';return}if(!SYNC.on){el.innerHTML='<span class="hint">온라인일 때만 볼 수 있어요.</span>';return}
+ el.innerHTML='<span class="hint">불러오는 중…</span>';let idx={};try{idx=(await FB.get(SYNC.r('sheetBakIdx/'+key))).val()||{}}catch(e){}const ks=Object.keys(idx).sort().reverse();
+ if(!ks.length){el.innerHTML=`<span class="hint">${esc(SH[key]?SH[key].name:key)}: 보관된 이전 버전이 없어요.</span>`;return}
+ el.innerHTML=`<span class="hint">${esc(SH[key]?SH[key].name:key)} · 저장하기 전 모습이에요. 불러온 뒤 저장해야 모두에게 적용돼요.</span>`+ks.map(k=>{const d=new Date(+k);return`<button data-bk="${esc(k)}" style="text-align:left;padding:4px 8px;min-height:32px">${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')} · ${esc(idx[k].by||'')} 저장 전</button>`}).join('');
+ el.querySelectorAll('[data-bk]').forEach(b=>b.onclick=async()=>{const v=(await FB.get(SYNC.r('sheetBak/'+key+'/'+b.dataset.bk))).val();if(!v)return seMsg('그 버전을 못 찾았어요.');if(seLockOf(key))return seMsg('다른 사람이 편집 중이에요.');
+  const im=await blobToImg(dataURLToBlob(v.data));if(SE.key!==key){seDiscard();seUnlock();SE.key=key}if(!SE.base)SE.base=SH[key].img;const d=mk(im.width,im.height);d.getContext('2d').drawImage(im,0,0);SE.draft=d;SH[key].img=d;SH[key].rows=Math.floor(d.height/CELL);seRetile();SE.dirty=true;seDirtyUI();seLock();
+  seLoad(SE.it&&SE.it.s===key?SE.it:{s:key,n:'시트 전체',x:0,y:0,w:Math.min(8,Math.floor(d.width/CELL)),h:Math.min(8,Math.floor(d.height/CELL))});SE.dirty=true;seDirtyUI();seMsg('이전 버전을 불러왔어요. 맵에서 확인하고, 이대로 쓰려면 저장을 누르세요.')})}
+seEl('seBakBox').addEventListener('toggle',e=>{if(e.target.open)seBakList()});
+function seChk(){const L=seEl('seChk');if(!L)return;const a=Object.entries(SE.edits).filter(([k,v])=>v&&!v.done).sort((x,y)=>y[1].at-x[1].at);L.innerHTML=a.length?'':'<span class="hint">넣을 것이 없어요.</span>';
+ for(const [id,v] of a){const r=document.createElement('label');r.style.cssText='display:flex;align-items:center;gap:6px;font-size:13px;justify-content:flex-start';const c=document.createElement('input');c.type='checkbox';c.dataset.id=id;c.onchange=seChkUpd;
+  const b=document.createElement('button');b.type='button';b.style.cssText='flex:1;text-align:left;padding:4px 8px;min-height:32px;font-size:12px';const d=new Date(v.at);b.textContent=`${v.isNew?'🆕 ':''}${v.name} · ${SH[v.s]?SH[v.s].name:v.s} · ${v.by||''} (${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')})`;
+  b.onclick=e=>{e.preventDefault();const p=seItems(v.s).find(p=>p.n===v.name)||{s:v.s,n:v.name,x:v.x,y:v.y,w:v.w,h:v.h};for(const id of ['seEL','seER','seEU','seED'])seEl(id).value='0';sePick({...p,x:v.x,y:v.y,w:v.w,h:v.h})};r.append(c,b);L.append(r)}seChkUpd()}
+function seChkUpd(){const n=seEl('seChk').querySelectorAll('input:checked').length,b=seEl('seChkDel');b.disabled=!n;b.textContent=n?`체크한 ${n}개 목록에서 지우기`:'체크한 것 목록에서 지우기'}
+seEl('seChkDel').onclick=()=>{for(const c of [...seEl('seChk').querySelectorAll('input:checked')]){const id=c.dataset.id;delete SE.edits[id];if(SYNC.on)FB.remove(SYNC.r('sheetEdits/'+id)).catch(()=>{})}seChk()};
+function seListen(){if(!SYNC.on||SE.listening)return;SE.listening=true;
+ FB.onValue(SYNC.r('sheetLock'),s=>{const v=s.val();SE.locks=v&&typeof v==='object'?v:{};if(SE.open){seFillSheets();if(SE.it&&seLockOf(SE.key)&&SE.dirty)seMsg(`${seLockOf(SE.key).n}님도 이 시트를 열었어요.`)}});
+ FB.onValue(SYNC.r('sheetNames'),s=>{const v=s.val();SE.cnames=v&&typeof v==='object'?v:{};if(SE.open)seList()});
+ FB.onValue(SYNC.r('sheetEdits'),s=>{const v=s.val();SE.edits=v&&typeof v==='object'?v:{};seChk()})}
+setInterval(()=>{if(SE.open&&SE.dirty&&SE.lockKey)seLock();if(SYNC.on&&!SE.listening)seListen()},20e3);
+$('#btnSE').onclick=()=>{if(!SE.open&&SYNC.on)seListen();seOpen(!SE.open)};
+addEventListener('beforeunload',e=>{if(SE.dirty){e.preventDefault();e.returnValue=''}});
+addEventListener('keydown',e=>{if(!SE.open)return;const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'))return;if($('#dlg')&&!$('#dlg').hidden)return;const k=e.key.toLowerCase(),m=e.ctrlKey||e.metaKey;let h=true;
+ if(m&&k==='c')seSA('copy');else if(m&&k==='x')seSA('cut');else if(m&&k==='v'){e.stopImmediatePropagation();return}else if(m&&k==='z')seEl(e.shiftKey?'seRedo':'seUndo').click();else if(m&&k==='y')seEl('seRedo').click();
+ else if(e.key==='Enter'&&(SE.flt||SE.sel))seSA('done');else if(e.key==='Escape'){if(SE.flt)seEl('seUndo').click();else{SE.sel=null;seDraw()}}else if((e.key==='Delete'||e.key==='Backspace')&&(SE.flt||SE.sel))seSA('del');else h=false;
+ e.stopImmediatePropagation();if(h)e.preventDefault()},true);
+addEventListener('paste',e=>{if(!SE.open)return;const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;e.stopImmediatePropagation();e.preventDefault();const it=[...(e.clipboardData?e.clipboardData.items:[])].find(i=>i.type.startsWith('image/'));if(it)sePaste(it.getAsFile());else seSA('paste')},true);
+{const bar=seEl('seBar');let on=false;try{const w=+localStorage.getItem('mbe-seW');if(w)document.documentElement.style.setProperty('--seW',w+'px')}catch(e){}
+ bar.addEventListener('pointerdown',e=>{on=true;bar.setPointerCapture(e.pointerId)});
+ bar.addEventListener('pointermove',e=>{if(!on)return;const r=$('#body').getBoundingClientRect();const w=Math.round(Math.max(300,Math.min(r.width-260,r.right-e.clientX)));document.documentElement.style.setProperty('--seW',w+'px');resize()});
+ bar.addEventListener('pointerup',()=>{if(!on)return;on=false;try{localStorage.setItem('mbe-seW',parseInt(getComputedStyle(document.documentElement).getPropertyValue('--seW')))}catch(e){}seFit();seDraw();seOv()});
+ const hd=seEl('seHandle');let hon=false;try{const h=+localStorage.getItem('mbe-seH');if(h)document.documentElement.style.setProperty('--seH',h+'px')}catch(e){}
+ hd.addEventListener('pointerdown',e=>{hon=true;hd.setPointerCapture(e.pointerId)});
+ hd.addEventListener('pointermove',e=>{if(!hon)return;const h=Math.round(Math.max(160,Math.min(innerHeight-90,innerHeight-e.clientY)));document.documentElement.style.setProperty('--seH',h+'px')});
+ hd.addEventListener('pointerup',()=>{if(!hon)return;hon=false;try{localStorage.setItem('mbe-seH',parseInt(getComputedStyle(document.documentElement).getPropertyValue('--seH')))}catch(e){}seFit();seDraw();seOv()})}
+function seFromMap(){let k=stamp.key,r={x:stamp.x,y:stamp.y,w:stamp.w,h:stamp.h};if(stamp.cells){const a=Object.values(stamp.cells).flat().find(Boolean);if(!a)return toast('편집할 타일이 없어요.');const t=parseT(a);k=t.k;r={x:t.x,y:t.y,w:1,h:1}}
+ if(!SH[k])return toast('이 시트 그림이 없어요.');if(!SE.open){if(SYNC.on)seListen();seOpen(true)}const p=seItems(k).find(p=>r.x>=p.x&&r.y>=p.y&&r.x<p.x+p.w&&r.y<p.y+p.h&&(r.w===1&&r.h===1||p.x===r.x&&p.y===r.y));seEl('seSheet').value=k;sePick(p||{s:k,n:`칸 ${r.x},${r.y}`,...r})}
+
+$('#stEdit').onclick=()=>seFromMap();
+window.MBE={SE,seLoad,seSave,seOpen,seItems,fGroups,fSprites,get AL(){return AL},set AL(v){AL=v},setVis,renderLayers,layList,SYNC,SNAP,get M(){return M},get MAPS(){return MAPS},bgTscn,starterTscn,filesFor,checks,get TEST(){return TEST},get z(){return z},get ox(){return ox},get oy(){return oy},pairDoors,setMap,newMapObj,importFiles,undo,selAction,setTool,get SEL(){return SEL},set SEL(v){SEL=v},get FL(){return FL},get VIS(){return VIS},drawOrder,exportJSON:(...a)=>exportJSON(...a),compose:(...a)=>compose(...a)};
 /* ---------- start ---------- */
 (async()=>{
  DB=await idb();
