@@ -175,7 +175,8 @@ body.testing #joy{display:block;position:absolute;left:50%;transform:translateX(
 <script>
 {
 const CELL=32,CH=64;
-const TL=[{id:'Floor',n:'바닥'},{id:'Floor deco',n:'바닥 장식'},{id:'Wall',n:'벽'},{id:'Wall deco',n:'벽 장식'}];
+const TL=[{id:'Floor',n:'바닥'},{id:'Floor deco',n:'바닥 장식'},{id:'Wall',n:'벽'},{id:'Wall deco',n:'벽 장식'},{id:'Furniture',n:'가구'},{id:'Furniture Top',n:'가구 위'}];
+const FURN=['Furniture','Furniture Top'];
 const BUILTIN=[['jp_floor','바닥',0,'Floor'],['jp_wall','벽',1,'Wall'],['jp_wall_deco','벽 장식',2,'Wall deco'],['jp_town','거리',7,null],['jp_furniture','옛가구1',3,null],['jp_furniture2','옛가구2',5,null],['jp_furniture3','옛가구3',4,null],['gemini_furniture','가구',8,null]];
 const SKIP_PNG=/^(목록_|room_example|상자_|가구_v|jp_block|jp_walk)/;
 const DIRN=['위','아래','왼쪽','오른쪽'],DX=[0,0,-1,1],DY=[-1,1,0,0];
@@ -186,7 +187,7 @@ let SH={};            // key -> {name,img,cols,rows,layer,src,custom}
 let SHORDER=[];
 let MAPS=[],M=null;
 let tool='tile',selMode='cell',AL='Floor';
-let VIS={Floor:true,'Floor deco':true,Wall:true,'Wall deco':true,'덧칠':true,'Floor_px':true,'Floor deco_px':true,'Wall_px':true,walk:true,door:true,grid:true};
+let VIS={Floor:true,'Floor deco':true,Wall:true,'Wall deco':true,'덧칠':true,'Floor_px':true,'Floor deco_px':true,'Wall_px':true,Furniture:true,'Furniture Top':true,'Furniture_px':true,'Furniture Top_px':true,walk:true,door:true,grid:true};
 let stamp={key:'jp_floor',x:0,y:0,w:1,h:1};
 let COL='#3a2f2a',BS=1,autoWalk=true,palScale=0,curSheet='jp_floor';
 let z=2,ox=40,oy=40,dpr=1;
@@ -238,7 +239,7 @@ function setSF(f){SF=f;stampPrev();draw()}
 function stampPrev(){const c=document.getElementById('stPrev');if(!c)return;const k=stampCanvas();const m=Math.max(k.width,k.height),sz=64;c.width=sz;c.height=sz;const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.clearRect(0,0,sz,sz);if(m){const w=k.width*sz/m,h=k.height*sz/m;g.drawImage(k,(sz-w)/2,(sz-h)/2,w,h)}
  const [W,H]=stampDims();const t=document.getElementById('stInfo');if(t)t.textContent=`${stamp.cells?'맵에서 복사 · ':''}${W}×${H}칸${SF?' · '+({1:'좌우 반전',2:'상하 반전',3:'180°',5:'90°',6:'270°',4:'90°+좌우 반전',7:'90°+상하 반전'})[SF]:''}`}
 function isTL(id){return TL.some(l=>l.id===id)||typeof id==='string'&&id[0]==='@'}
-const PX={Floor:'Floor_px','Floor deco':'Floor deco_px',Wall:'Wall_px','Wall deco':'덧칠'},BASE=Object.fromEntries(Object.entries(PX).map(([a,b])=>[b,a]));
+const PX={Floor:'Floor_px','Floor deco':'Floor deco_px',Wall:'Wall_px','Wall deco':'덧칠',Furniture:'Furniture_px','Furniture Top':'Furniture Top_px'},BASE=Object.fromEntries(Object.entries(PX).map(([a,b])=>[b,a]));
 function pxOf(id){return PX[id]||(typeof id==='string'&&id[0]==='@'?id.slice(1):undefined)}
 function baseOf(n){return BASE[n]||(M&&M.sit.some(s=>s.name===n)?'@'+n:undefined)}
 function TLm(m){m=m||M;return[...TL,...(m?m.sit.map(s=>({id:'@'+s.name,n:s.name,sit:1})):[])]}
@@ -940,7 +941,7 @@ async function importFiles(files,uidMap={}){
  for(const f of files){
   const text=await f.text();const path=f.relPath||f.name;
   try{
-   if(/\.json$/i.test(f.name)){const d=JSON.parse(text);const m=await fromJSON(d);addOrReplace(m);n++}
+   if(/\.json$/i.test(f.name)){const d=JSON.parse(text);if(Array.isArray(d.maps)){const ex=new Set(MAPS.map(x=>x.name)),ren={};for(const x of d.maps)if(ex.has(x.name))ren[x.name]=uniqueName(x.name+'_게임');for(const x of d.maps){if(ren[x.name])x.name=ren[x.name];for(const dd of x.doors||[])if(ren[dd.target])dd.target=ren[dd.target];const m=await fromJSON(x);MAPS.push(m);SYNC.importedQ.push(m);n++}const k=Object.keys(ren).length;if(k)toast(`이름이 같은 맵 ${k}개는 덮어쓰지 않고 이름 뒤에 _게임을 붙였어요.`,6000)}else{const m=await fromJSON(d);addOrReplace(m);n++}}
    else if(/\.tscn$/i.test(f.name)){const r=parseTscn(text,path,uidMap);if(r){addOrReplace(r.m);pend.push(r);n++}}
   }catch(err){toast(`${f.name}을(를) 못 읽었어요: ${err.message||err}`,5000)}
  }
@@ -961,9 +962,10 @@ function parseTscn(text,path,uidMap){
  }
  if(!nodes.length)throw new Error('씬 노드가 없어요');
  const root=nodes[0];const name=path.split('/').pop().replace(/\.tscn$/i,'');const folder=path.includes('/')?path.split('/').slice(0,-1).join('/'):'맵';
- const layers={};let walk=[];const ignored=[];
+ const layers={},sitL={};let walk=[];const ignored=[];
  for(const nd of nodes){if(nd.type!=='TileMapLayer'||nd.parent!=='.')continue;const m=(nd.props.tile_map_data||'').match(/PackedByteArray\("([^"]*)"\)/);const cells=m&&m[1]?decodeTMD(m[1]):[];
-  if(TL.some(l=>l.id===nd.name))layers[nd.name]=cells;else if(nd.name==='걷기칸')walk=cells;else if(cells.length)ignored.push(nd.name)}
+  const nn=nd.name==='Furniture2'?'Furniture':nd.name==='Furniture Top2'?'Furniture Top':nd.name;
+  if(TL.some(l=>l.id===nn))layers[nn]=(layers[nn]||[]).concat(cells);else if(nd.name==='걷기칸')walk=cells;else if(['밤','꿈','저녁','비'].includes(nd.name)||/^(상황|sit)/.test(nd.name)){sitL[nd.name]=cells}else if(cells.length)ignored.push(nd.name)}
  const vec=s=>{const m=(s||'').match(/Vector2i?\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)/);return m?{x:+m[1],y:+m[2]}:null};
  const doors=[];
  for(const nd of nodes){if(nd.type!=='Area2D'||!('target_scene' in nd.props||'need_button' in nd.props||'face_dir' in nd.props))continue;
@@ -972,10 +974,11 @@ function parseTscn(text,path,uidMap){
   let ts=(nd.props.target_scene||'').replace(/^"|"$/g,'');if(ts.startsWith('uid://'))ts=uidMap[ts]||'';
   doors.push({id:uid(),name:nd.name,gx:Math.floor(pos.x/CELL),gy:Math.floor(pos.y/CELL),face:+(nd.props.face_dir||0),arrive:+(nd.props.arrive_dir||0),target:ts?ts.split('/').pop().replace(/\.tscn$/,''):'',tpos:vec(nd.props.target_position),pair:''})}
  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const ext=(x,y)=>{x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)};
- for(const k in layers)for(const c of layers[k])ext(c.x,c.y);for(const c of walk)ext(c.x,c.y);for(const d of doors)ext(d.gx,d.gy);
+ for(const k in layers)for(const c of layers[k])ext(c.x,c.y);for(const k in sitL)for(const c of sitL[k])ext(c.x,c.y);for(const c of walk)ext(c.x,c.y);for(const d of doors)ext(d.gx,d.gy);
  if(x0>x1){x0=0;y0=0;x1=19;y1=14}
  const m=newMapObj(name,x1-x0+1,y1-y0+1,folder,/복도/.test(name)?'복도':/길|거리|공터|운동장/.test(name)?'길':'방');m.org={x:x0,y:y0};
- for(const k in layers)for(const c of layers[k]){const key=SRC2KEY[c.s];if(!key)continue;m.tiles[k][I(m,c.x-x0,c.y-y0)]=tv(key,c.ax,c.ay,(c.alt&4096?1:0)|(c.alt&8192?2:0)|(c.alt&16384?4:0))}
+ for(const n in sitL){m.sit.push({name:n});m.px[n]=mk(m.w*CELL,m.h*CELL);layers['@'+n]=sitL[n]}ensureSit(m);
+ for(const k in layers)for(const c of layers[k]){const key=SRC2KEY[c.s];if(!key)continue;const i=I(m,c.x-x0,c.y-y0);if(m.tiles[k][i])continue;m.tiles[k][i]=tv(key,c.ax,c.ay,(c.alt&4096?1:0)|(c.alt&8192?2:0)|(c.alt&16384?4:0))}
  if(walk.length)for(const c of walk)m.walk[I(m,c.x-x0,c.y-y0)]=1;else for(let i=0;i<m.walk.length;i++)if(m.tiles.Floor[i]&&!m.tiles.Wall[i])m.walk[i]=1;
  m.doors=doors.map(d=>({...d,x:d.gx-x0,y:d.gy-y0}));
  redrawTiles(m);
@@ -1072,15 +1075,17 @@ function bgTscn(m){
  }
  return s;
 }
+function encTMD(m,lid){const a=m.tiles[lid];if(!a||!a.some(Boolean))return'';const K2S={};for(const b of BUILTIN)K2S[b[0]]=b[2];const cells=[];for(let i=0;i<a.length;i++){if(!a[i])continue;const t=parseT(a[i]);const sid=K2S[t.k];if(sid==null)continue;cells.push([i%m.w+m.org.x,Math.floor(i/m.w)+m.org.y,sid,t.x,t.y,(t.f&1?4096:0)|(t.f&2?8192:0)|(t.f&4?16384:0)])}
+ const b=new Uint8Array(2+cells.length*12),v=new DataView(b.buffer);cells.forEach((c,j)=>{const o=2+j*12;v.setInt16(o,c[0],true);v.setInt16(o+2,c[1],true);v.setUint16(o+4,c[2],true);v.setUint16(o+6,c[3],true);v.setUint16(o+8,c[4],true);v.setUint16(o+10,c[5],true)});let s='';for(const x of b)s+=String.fromCharCode(x);return`tile_map_data = PackedByteArray("${btoa(s)}")\n`}
 function starterTscn(m){
  const i=m.walk.findIndex(v=>v);const px=i<0?{x:16,y:16}:{x:(i%m.w+m.org.x)*CELL+16,y:(Math.floor(i/m.w)+m.org.y)*CELL+16};
- return `[gd_scene format=3]\n\n[ext_resource type="PackedScene" path="${m.name}_배경/배경.tscn" id="1_bg"]\n[ext_resource type="TileSet" path="res://tiles_jp/jp_tileset.tres" id="2_ts"]\n[ext_resource type="PackedScene" path="res://공용/주인공.tscn" id="3_player"]\n[ext_resource type="Script" path="res://tiles_jp/투명블럭.gd" id="4_block"]\n\n[node name="${m.name}" instance=ExtResource("1_bg")]\n\n[node name="Furniture" type="TileMapLayer" parent="."]\ny_sort_enabled = true\ntile_set = ExtResource("2_ts")\n\n[node name="Furniture2" type="TileMapLayer" parent="."]\ny_sort_enabled = true\ntile_set = ExtResource("2_ts")\n\n[node name="Furniture Top" type="TileMapLayer" parent="."]\ny_sort_origin = 32\ny_sort_enabled = true\ntile_set = ExtResource("2_ts")\n\n[node name="투명블럭" type="TileMapLayer" parent="."]\nvisible = false\ntile_set = ExtResource("2_ts")\nscript = ExtResource("4_block")\n\n[node name="player" parent="." instance=ExtResource("3_player")]\nposition = Vector2(${px.x}, ${px.y})\n`;
+ return `[gd_scene format=3]\n\n[ext_resource type="PackedScene" path="${m.name}_배경/배경.tscn" id="1_bg"]\n[ext_resource type="TileSet" path="res://tiles_jp/jp_tileset.tres" id="2_ts"]\n[ext_resource type="PackedScene" path="res://공용/주인공.tscn" id="3_player"]\n[ext_resource type="Script" path="res://tiles_jp/투명블럭.gd" id="4_block"]\n\n[node name="${m.name}" instance=ExtResource("1_bg")]\n\n[node name="Furniture" type="TileMapLayer" parent="."]\ny_sort_enabled = true\n${encTMD(m,'Furniture')}tile_set = ExtResource("2_ts")\n\n[node name="Furniture2" type="TileMapLayer" parent="."]\ny_sort_enabled = true\ntile_set = ExtResource("2_ts")\n\n[node name="Furniture Top" type="TileMapLayer" parent="."]\ny_sort_origin = 32\ny_sort_enabled = true\n${encTMD(m,'Furniture Top')}tile_set = ExtResource("2_ts")\n\n[node name="투명블럭" type="TileMapLayer" parent="."]\nvisible = false\ntile_set = ExtResource("2_ts")\nscript = ExtResource("4_block")\n\n[node name="player" parent="." instance=ExtResource("3_player")]\nposition = Vector2(${px.x}, ${px.y})\n`;
 }
 function pxHasInk(c){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i])return true;return false}
 async function exportJSON(m){const d=serialize(m);d.layers={};for(const n of pxLayers(m))if(pxHasInk(m.px[n]))d.layers[n]=m.px[n].toDataURL('image/png');return JSON.stringify(d)}
 async function filesFor(m){
  const dir=m.name+'_배경';const out=[];
- out.push({path:dir+'/배경.png',data:await cvToBlob(compose(m,drawOrder(m,false)))});
+ out.push({path:dir+'/배경.png',data:await cvToBlob(compose(m,drawOrder(m,false).filter(n=>!FURN.includes(n))))});
  for(const s of m.sit)out.push({path:dir+'/'+s.name+'.png',data:await cvToBlob(compose(m,['@'+s.name,s.name]))});
  out.push({path:dir+'/배경.tscn',data:bgTscn(m)});
  out.push({path:dir+'/원본.json',data:await exportJSON(m)});
@@ -1110,7 +1115,7 @@ ${r.length?`<p style="color:#e5484d">검사에서 고칠 것 ${r.length}개가 �
   b.querySelector('#exGo').onclick=async()=>{const f=b.querySelector('[name=exF]:checked').value;
    if(f==='game'){if(!FS||(await FS.queryPermission({mode:'readwrite'}))!=='granted'){msg('new-game 폴더를 골라 주세요.');await connectFolder(FS||undefined);if(!FS||(await FS.queryPermission({mode:'readwrite'}))!=='granted')return msg('폴더를 고르지 않았어요.')}b.querySelector('#exFolder').onclick()}
    else b.querySelector('#ex'+{zip:'Zip',png:'Png',json:'Json'}[f]).onclick()};
-  b.querySelector('#exPng').onclick=async()=>{const ms=maps();for(const m of ms)await saveFile(m.name+'_배경.png',await cvToBlob(compose(m,drawOrder(m,false))),msg)};
+  b.querySelector('#exPng').onclick=async()=>{const ms=maps();for(const m of ms)await saveFile(m.name+'_배경.png',await cvToBlob(compose(m,drawOrder(m,false).filter(n=>!FURN.includes(n)))),msg)};
   b.querySelectorAll('[name=exF]').forEach(r=>r.onchange=()=>{const v=b.querySelector('[name=exF]:checked').value;b.querySelector('#exInfo').style.display=v==='zip'?'':'none'});
   const fi={value:M.folder};
   fi.onchange=()=>{return;const v=fi.value.trim().replace(/\\/g,'/').replace(/^\/+|\/+$/g,'');if(v&&v!==M.folder){M.folder=v;M.changed=true;dirty();SYNC.pushMeta(M);renderMapList()}};
@@ -1502,7 +1507,7 @@ const SNAP={
 };
 setInterval(()=>SNAP.tick(),60000);
 $('#mapSnap').onclick=()=>SNAP.dialog();
-window.MBE={SYNC,SNAP,get M(){return M},get MAPS(){return MAPS},bgTscn,starterTscn,filesFor,checks,get TEST(){return TEST},get z(){return z},get ox(){return ox},get oy(){return oy},pairDoors,setMap,newMapObj,importFiles,undo,selAction,setTool,get SEL(){return SEL},set SEL(v){SEL=v},get FL(){return FL},get VIS(){return VIS},drawOrder,compose:(...a)=>compose(...a)};
+window.MBE={SYNC,SNAP,get M(){return M},get MAPS(){return MAPS},bgTscn,starterTscn,filesFor,checks,get TEST(){return TEST},get z(){return z},get ox(){return ox},get oy(){return oy},pairDoors,setMap,newMapObj,importFiles,undo,selAction,setTool,get SEL(){return SEL},set SEL(v){SEL=v},get FL(){return FL},get VIS(){return VIS},drawOrder,exportJSON:(...a)=>exportJSON(...a),compose:(...a)=>compose(...a)};
 /* ---------- start ---------- */
 (async()=>{
  DB=await idb();
