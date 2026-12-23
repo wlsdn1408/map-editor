@@ -340,8 +340,30 @@ function fGroups(m,l,force){
   let bot=(y1+1)*CELL;found:for(let y=(y1+1)*CELL-1;y>=y0*CELL;y--){const cy=(y/CELL)|0;for(let cx=x0;cx<=x1;cx++){if(own[cy*W+cx]!==gi)continue;const o=y*PW+cx*CELL;for(let x=0;x<CELL;x++)if(A[o+x]){bot=y+1;break found}}}
   groups.push({cells,manual,x0,y0,x1,y1,bot})};
  const fg=(m.fg||[]).filter(g=>g.l===l);for(let k=fg.length-1;k>=0;k--){const g=fg[k],cells=[];for(let y=Math.max(0,g.y);y<Math.min(H,g.y+g.h);y++)for(let x=Math.max(0,g.x);x<Math.min(W,g.x+g.w);x++){const ci=y*W+x;if(occ[ci]&&own[ci]<0){cells.push(ci);own[ci]=-2}}add(cells,true)}
- for(let ci=0;ci<W*H;ci++){if(!occ[ci]||own[ci]!==-1)continue;const cells=[ci],q=[ci];own[ci]=-2;while(q.length){const c2=q.pop(),x=c2%W,y=(c2/W)|0;for(const [nx,ny] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]){if(nx<0||ny<0||nx>=W||ny>=H)continue;const ni=ny*W+nx;if(occ[ni]&&own[ni]===-1){own[ni]=-2;cells.push(ni);q.push(ni)}}}add(cells,false)}
+ for(let ci=0;ci<W*H;ci++){if(!occ[ci]||own[ci]!==-1)continue;const cells=[ci],q=[ci];own[ci]=-2;while(q.length){const c2=q.pop(),x=c2%W,y=(c2/W)|0;for(const [nx,ny] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]){if(nx<0||ny<0||nx>=W||ny>=H)continue;const ni=ny*W+nx;if(occ[ni]&&own[ni]===-1){own[ni]=-2;cells.push(ni);q.push(ni)}}}
+  for(const part of splitTouching(cells,ta,W))add(part,false)}
  const r={groups,own,key,t:performance.now()};m._fgc[l]=r;return r}
+// 시트에서 이어진 그림이면 같은 가구. 타일 a의 (dx,dy) 옆 칸이 b일 때. 도트만 있는 칸은 옆 칸과 이어진 것으로 봄
+function sameFurn(a,b,dx,dy){if(!a||!b)return true;const p=parseT(a),q=parseT(b);if(p.k!==q.k||p.f!==q.f)return false;if(p.f&4)return true;return q.x-p.x===(p.f&1?-dx:dx)&&q.y-p.y===(p.f&2?-dy:dy)}
+const NB4=[[1,0],[-1,0],[0,1],[0,-1]];
+function floodCells(cells,W,join){const left=new Set(cells),out=[];for(const s of cells){if(!left.delete(s))continue;const part=[s],q=[s];while(q.length){const c=q.pop(),x=c%W;for(const [dx,dy] of NB4){if(x+dx<0||x+dx>=W)continue;const n=c+dy*W+dx;if(left.has(n)&&join(c,n,dx,dy)){left.delete(n);part.push(n);q.push(n)}}}out.push(part)}return out}
+// 옆에 붙은 더 아래쪽 가구 때문에 앞뒤 기준(발 위치)이 밀리지 않게, 세 줄 이상인 덩어리는 가구별로 나눔
+function splitTouching(cells,ta,W){let y0=1e9,y1=0;for(const c of cells){const y=(c/W)|0;y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ if(y1-y0<2)return[cells];
+ return floodCells(cells,W,(a,b,dx,dy)=>sameFurn(ta[a],ta[b],dx,dy))}
+// "가구 위" 그림을 가구별로 잘라, 받치는 가구와 같은 앞뒤 기준을 줌. 받치는 가구가 없으면 한 칸 아래에 선 캐릭터보다 뒤, 그 위쪽에 선 캐릭터보다 앞
+function topSprites(m){const l='Furniture Top',G=fGroups(m,l,true),W=m.w,ta=m.tiles[l]||[],tc=m.cv[l],pc=m.px[pxOf(l)];
+ const base=FGL.filter(b=>m.cv[b]).map(b=>({t:m.tiles[b]||[],G:fGroups(m,b,true)}));
+ const key=base.map(b=>b.G.key+b.G.t).join();if(G.top&&G.topKey===key)return G.top;
+ const all=[];G.own.forEach((g,ci)=>{if(g>=0)all.push(ci)});
+ G.topKey=key;return G.top=floodCells(all,W,(a,b,dx,dy)=>sameFurn(ta[a],ta[b],dx,dy)).map(cells=>{
+  let x0=1e9,y0=1e9,x1=-1,y1=-1;for(const c of cells){const x=c%W,y=(c/W)|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  let on=0,fit=0,under=0;for(const c of cells)for(const b of base){const at=i=>{const g=b.G.own[i];return g>=0?b.G.groups[g].bot:0};
+   on=Math.max(on,at(c));const u=at(c+W);if(!u)continue;under=Math.max(under,u);if(ta[c]&&b.t[c+W]&&sameFurn(ta[c],b.t[c+W],0,1))fit=Math.max(fit,u)}
+  const w=(x1-x0+1)*CELL,h=(y1-y0+1)*CELL,c=mk(w,h),g=c.getContext('2d');
+  for(const ci of cells){const X=(ci%W)*CELL,Y=((ci/W)|0)*CELL;for(const src of [tc,pc])if(src)g.drawImage(src,X,Y,CELL,CELL,X-x0*CELL,Y-y0*CELL,CELL,CELL)}
+  return{c,x:x0*CELL,y:y0*CELL,bot:Math.max((y1+2)*CELL-1,on,fit||under)}})}
+const sprOf=(m,l)=>l==='Furniture Top'?topSprites(m):fSprites(m,l);
 function fSprites(m,l){const G=fGroups(m,l,true);if(G.spr)return G.spr;const W=m.w,tc=m.cv[l],pc=m.px[pxOf(l)];
  G.spr=G.groups.map((g,gi)=>{const w=(g.x1-g.x0+1)*CELL,h=(g.y1-g.y0+1)*CELL,c=mk(w,h),x=c.getContext('2d');x.drawImage(tc,g.x0*CELL,g.y0*CELL,w,h,0,0,w,h);if(pc)x.drawImage(pc,g.x0*CELL,g.y0*CELL,w,h,0,0,w,h);
   for(let y=g.y0;y<=g.y1;y++)for(let X=g.x0;X<=g.x1;X++)if(G.own[y*W+X]!==gi)x.clearRect((X-g.x0)*CELL,(y-g.y0)*CELL,CELL,CELL);return{c,x:g.x0*CELL,y:g.y0*CELL,bot:g.bot}});return G.spr}
@@ -519,9 +541,10 @@ function render(){
  if(PREV){ctx.fillStyle='#000';ctx.fillRect(0,0,M.w*CELL,M.h*CELL)}
  let ysDone=!TEST;const dream=DREAM.some(n=>VIS[n]);
  const ysort=()=>{ysDone=true;const it=[];for(const l of FGL){if(!VIS[l]||!M.cv[l])continue;if(dream&&(l==='Furniture'||l==='Furniture2'))continue;for(const s of fSprites(M,l))it.push({y:s.bot,f:()=>ctx.drawImage(s.c,s.x,s.y)})}
+  if(VIS['Furniture Top'])for(const s of topSprites(M))it.push({y:s.bot,f:()=>ctx.drawImage(s.c,s.x,s.y)});
   if(PLAYER){const p=TEST;it.push({y:p.fy*CELL+CELL,pl:1,f:()=>{const col=p.moving?[0,1,2,1][Math.floor(p.anim/0.2)%4]:1;ctx.drawImage(charFor(MYCC),col*32,p.row*48,32,48,Math.round(p.fx*CELL),Math.round(p.fy*CELL+16-8-24),32,48)}})}
   it.sort((a,b)=>a.y-b.y||(a.pl?1:0)-(b.pl?1:0));for(const x of it)x.f()};
- for(const n of drawOrder(M)){const b=tlOf(n);if(!ysDone&&FGL.includes(b))continue;if(!ysDone&&b==='Furniture Top')ysort();if(VIS[n])ctx.drawImage(layerOf(M,n),0,0)}
+ for(const n of drawOrder(M)){const b=tlOf(n);if(!ysDone&&FGL.includes(b))continue;if(TEST&&b==='Furniture Top'){if(!ysDone)ysort();continue}if(VIS[n])ctx.drawImage(layerOf(M,n),0,0)}
  if(!ysDone)ysort();
  // floating
  if(FL){ctx.globalAlpha=.9;if(FL.mode==='dot')ctx.drawImage(FL.clip.cv,FL.x,FL.y);else drawCellClip(ctx,FL.clip,FL.x*CELL,FL.y*CELL);ctx.globalAlpha=1}
@@ -1155,8 +1178,9 @@ async function zip(files){const enc=new TextEncoder();const parts=[],central=[];
 function encodeTMD(cells){const b=new Uint8Array(2+cells.length*12);const v=new DataView(b.buffer);cells.forEach((c,i)=>{const o=2+i*12;v.setInt16(o,c.x,true);v.setInt16(o+2,c.y,true);v.setUint16(o+4,c.s,true);v.setUint16(o+6,0,true);v.setUint16(o+8,0,true);v.setUint16(o+10,0,true)});let s='';for(let i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s)}
 function compose(m,names){const c=mk(m.w*CELL,m.h*CELL),g=c.getContext('2d');if(m.tdirty)redrawTiles(m);for(const n of names)g.drawImage(isTL(n)?m.cv[n]:m.px[n],0,0);return c}
 const bgNames=m=>BGL.flatMap(id=>[id,pxOf(id)]);
-const FFILE={Furniture:'가구1','Furniture2':'가구2','@꿈 가구 1':'꿈가구1','@꿈 가구 2':'꿈가구2'};
-function fAtlas(m,l){if(!m.cv[l])return null;const spr=fSprites(m,l);if(!spr.length)return null;const maxW=Math.max(512,...spr.map(s=>s.c.width));let x=0,y=0,rh=0;const pos=[];
+const FFILE={'Furniture Top':'가구위',Furniture:'가구1','Furniture2':'가구2','@꿈 가구 1':'꿈가구1','@꿈 가구 2':'꿈가구2'};
+const EXL=[...FGL,'Furniture Top'];
+function fAtlas(m,l){if(!m.cv[l])return null;const spr=sprOf(m,l);if(!spr.length)return null;const maxW=Math.max(512,...spr.map(s=>s.c.width));let x=0,y=0,rh=0;const pos=[];
  for(const s of [...spr.keys()].sort((a,b)=>spr[b].c.height-spr[a].c.height)){const c=spr[s].c;if(x+c.width>maxW){x=0;y+=rh+1;rh=0}pos[s]={x,y};x+=c.width+1;rh=Math.max(rh,c.height)}
  const cv=mk(maxW,y+rh),g=cv.getContext('2d');spr.forEach((s,i)=>g.drawImage(s.c,pos[i].x,pos[i].y));return{cv,items:spr.map((s,i)=>({...s,ax:pos[i].x,ay:pos[i].y,w:s.c.width,h:s.c.height}))}}
 function walkSrc(){const k=Object.keys(SRC2KEY).find(k=>SRC2KEY[k]==='jp_walk');return k!==undefined?+k:9}
@@ -1164,10 +1188,10 @@ function bgDir(m){return m.folder+'/'+m.name+'_배경'}
 function f2(n){return Number.isInteger(n)?String(n):n.toFixed(1)}
 function bgTscn(m){
  const dir='';const ox=m.org.x*CELL,oy=m.org.y*CELL;
- const sits=m.sit.filter(x=>!['꿈 가구 1','꿈 가구 2'].includes(x.name));const AT=m._atlas||{};const fl=FGL.filter(l=>AT[l]);const top=m._top;
+ const sits=m.sit.filter(x=>!['꿈 가구 1','꿈 가구 2'].includes(x.name));const AT=m._atlas||{};const fl=EXL.filter(l=>AT[l]);
  let ext=[`[ext_resource type="Texture2D" path="${dir}배경.png" id="1_bg"]`];
  sits.forEach((s,i)=>ext.push(`[ext_resource type="Texture2D" path="${dir}${s.name}.png" id="${i+2}_sit"]`));
- fl.forEach(l=>ext.push(`[ext_resource type="Texture2D" path="${dir}${FFILE[l]}.png" id="f_${FFILE[l]}"]`));if(top)ext.push(`[ext_resource type="Texture2D" path="${dir}가구위.png" id="f_top"]`);
+ fl.forEach(l=>ext.push(`[ext_resource type="Texture2D" path="${dir}${FFILE[l]}.png" id="f_${FFILE[l]}"]`));
  const n=sits.length+2;
  ext.push(`[ext_resource type="TileSet" path="res://tiles_jp/jp_tileset.tres" id="${n}_ts"]`,`[ext_resource type="Script" path="res://tiles_jp/걷기칸.gd" id="${n+1}_walk"]`,`[ext_resource type="Script" path="res://공용/씬변경.gd" id="${n+2}_exit"]`);
  let s=`[gd_scene format=3]\n\n${ext.join('\n')}\n\n[sub_resource type="RectangleShape2D" id="RectangleShape2D_exit"]\nsize = Vector2(28, 28)\n\n`;
@@ -1175,8 +1199,8 @@ function bgTscn(m){
  s+=`[node name="배경" type="Sprite2D" parent="."]\nz_index = -100\nposition = Vector2(${ox}, ${oy})\ntexture = ExtResource("1_bg")\ncentered = false\n\n`;
  sits.forEach((x,i)=>s+=`[node name="${x.name}" type="Sprite2D" parent="."]\nvisible = false\nz_index = ${x.name==='밤'?20:-90}\nposition = Vector2(${ox}, ${oy})\ntexture = ExtResource("${i+2}_sit")\ncentered = false\n\n`);
  for(const l of fl){const nm=lName(l);s+=`[node name="${nm}" type="Node2D" parent="."]\n${l[0]==='@'?'visible = false\n':''}y_sort_enabled = true\n\n`;
-  AT[l].items.forEach((it,k)=>s+=`[node name="${FFILE[l]}_${String(k).padStart(2,'0')}" type="Sprite2D" parent="${nm}"]\nposition = Vector2(${ox+it.x}, ${oy+it.bot})\ntexture = ExtResource("f_${FFILE[l]}")\ncentered = false\noffset = Vector2(0, ${it.y-it.bot})\nregion_enabled = true\nregion_rect = Rect2(${it.ax}, ${it.ay}, ${it.w}, ${it.h})\n\n`)}
- if(top)s+=`[node name="가구 위" type="Sprite2D" parent="."]\nz_index = 10\nposition = Vector2(${ox}, ${oy})\ntexture = ExtResource("f_top")\ncentered = false\n\n`;
+  // 주인공 기준점은 칸 가운데(발에서 16 위)라 가구 기준점도 16 올려서 맞춤
+  AT[l].items.forEach((it,k)=>s+=`[node name="${FFILE[l]}_${String(k).padStart(2,'0')}" type="Sprite2D" parent="${nm}"]\nposition = Vector2(${ox+it.x}, ${oy+it.bot-16})\ntexture = ExtResource("f_${FFILE[l]}")\ncentered = false\noffset = Vector2(0, ${it.y-it.bot+16})\nregion_enabled = true\nregion_rect = Rect2(${it.ax}, ${it.ay}, ${it.w}, ${it.h})\n\n`)}
  s+=`[node name="카메라_영역" type="ReferenceRect" parent="."]\noffset_left = ${ox}.0\noffset_top = ${oy}.0\noffset_right = ${ox+m.w*CELL}.0\noffset_bottom = ${oy+m.h*CELL}.0\nmouse_filter = 2\n\n`;
  const cells=[];for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++)if(m.walk[I(m,x,y)])cells.push({x:x+m.org.x,y:y+m.org.y,s:walkSrc()});
  s+=`[node name="걷기칸" type="TileMapLayer" parent="."]\nz_index = 100\ntile_map_data = PackedByteArray("${encodeTMD(cells)}")\ntile_set = ExtResource("${n}_ts")\nscript = ExtResource("${n+1}_walk")\n\n`;
@@ -1205,8 +1229,7 @@ async function filesFor(m){
  const dir=m.name+'_배경';const out=[];
  out.push({path:dir+'/배경.png',data:await cvToBlob(compose(m,bgNames(m)))});
  for(const s of m.sit)if(!['꿈 가구 1','꿈 가구 2'].includes(s.name))out.push({path:dir+'/'+s.name+'.png',data:await cvToBlob(compose(m,['@'+s.name,s.name]))});
- m._atlas={};for(const l of FGL){const a=fAtlas(m,l);if(a){m._atlas[l]=a;out.push({path:dir+'/'+FFILE[l]+'.png',data:await cvToBlob(a.cv)})}}
- {const t=compose(m,['Furniture Top','Furniture Top_px']);m._top=pxHasInk(t);if(m._top)out.push({path:dir+'/가구위.png',data:await cvToBlob(t)})}
+ m._atlas={};for(const l of EXL){const a=fAtlas(m,l);if(a){m._atlas[l]=a;out.push({path:dir+'/'+FFILE[l]+'.png',data:await cvToBlob(a.cv)})}}
  out.push({path:dir+'/배경.tscn',data:bgTscn(m)});
  out.push({path:dir+'/원본.json',data:await exportJSON(m)});
  out.push({path:m.name+'.tscn',data:starterTscn(m),starter:true});
